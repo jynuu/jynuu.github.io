@@ -18,23 +18,23 @@
 /* Justified body copy: every line ends on the same straight right edge. */
 .blog-desc,
 .blog-head .lead,
-.post .doc p,
-.post .doc li,
-.post .doc blockquote {
+.post p,
+.post li,
+.post blockquote {
   text-align: justify;
   text-justify: inter-word;
   -webkit-hyphens: auto;
   hyphens: auto;
   overflow-wrap: break-word;
 }
-.post .doc h1,
-.post .doc h2,
-.post .doc h3,
-.post .doc h4,
-.post .doc pre,
-.post .doc table,
-.post .doc th,
-.post .doc td {
+.post h1,
+.post h2,
+.post h3,
+.post h4,
+.post pre,
+.post table,
+.post th,
+.post td {
   text-align: left;
   hyphens: manual;
 }
