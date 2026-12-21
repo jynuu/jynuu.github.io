@@ -17,6 +17,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://jynuu.github.io/blog/why-one-27.5mb-app.html</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>

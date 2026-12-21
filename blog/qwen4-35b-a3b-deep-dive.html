@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers — Jynuu blog</title>
+  <meta name="description" content="Qwen4 35B A3B is a 35B-parameter MoE with 3B active, a native 1M-token context and a ~57B checkpoint. Architecture, memory math, benchmarks and what it really runs at on an 8 GB card." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="../assets/jynuu-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers — Jynuu blog" />
+  <meta property="og:description" content="Qwen4 35B A3B is a 35B-parameter MoE with 3B active, a native 1M-token context and a ~57B checkpoint. Architecture, memory math, benchmarks and what it really runs at on an 8 GB card." />
+  <meta property="og:url" content="https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html" />
+  <meta property="og:image" content="https://jynuu.github.io/blog/images/qwen4-35b-a3b-hero.png" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="760" />
+  <meta property="og:image:alt" content="Qwen4 35B A3B — deep dive into architecture, memory math and local measurements" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers — Jynuu blog" />
+  <meta name="twitter:description" content="Qwen4 35B A3B is a 35B-parameter MoE with 3B active, a native 1M-token context and a ~57B checkpoint. Architecture, memory math, benchmarks and what it really runs at on an 8 GB card." />
+  <meta name="twitter:image" content="https://jynuu.github.io/blog/images/qwen4-35b-a3b-hero.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../docs/docs.css" />
+  <link rel="stylesheet" href="blog.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html#post",
+      "headline": "Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers",
+      "description": "Qwen4 35B A3B is a 35B-parameter MoE with 3B active, a native 1M-token context and a ~57B checkpoint. Architecture, memory math, benchmarks and what it really runs at on an 8 GB card.",
+      "url": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html",
+      "mainEntityOfPage": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html",
+      "datePublished": "2026-12-21",
+      "dateModified": "2026-12-21",
+      "wordCount": 7383,
+      "articleSection": "Model deep dives",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Hussain Nazary"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        }
+      },
+      "image": "https://jynuu.github.io/blog/images/qwen4-35b-a3b-hero.png",
+      "keywords": "qwen4, qwen4-35b-a3b, local-ai, moe, long-context, benchmarks, llama.cpp",
+      "isPartOf": {
+        "@type": "Blog",
+        "@id": "https://jynuu.github.io/blog/index.html#blog",
+        "name": "Jynuu blog",
+        "url": "https://jynuu.github.io/blog/index.html"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Jynuu",
+          "item": "https://jynuu.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://jynuu.github.io/blog/index.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers",
+          "item": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How many parameters does Qwen4 35B A3B actually have?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The backbone has 35B parameters, of which about 3B are active per token. The released checkpoint also contains a 20B-parameter n-gram embedding table and a 2B multi-token-prediction draft head, so the full download is closer to 57B parameters — which is why memory planning has to be done at the 56–57B level even though compute is 3B-class."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How much VRAM or RAM do I need to run Qwen4 35B A3B locally?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "With a 4-bit quant and the 11.5 GB engram table on disk, the resident weights are 20.5 GB ( UD-IQ4_XS ) to 24.7 GB ( UD-Q4_K_XL ). A 24 GB card runs UD-IQ4_XS with 200k tokens of context comfortably; a 16 GB card wants a 3-bit build such as UD-Q3_K_XL ; an 8 GB card works with experts and the engram on CPU or SSD at much lower speed. Unsloth's minimum table runs from 10–11 GB (1-bit) to 41 GB (8-bit), and 12 GB devices are pointed at UD-IQ2_XXS ."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is the 1M-token context real on consumer hardware?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The model supports 1,048,576 tokens natively with no YaRN, and the cache is small enough to make it possible: 20.0 GiB at f16, 10.6 GiB at q8_0, 5.62 GiB at q4_0. On our RTX 4060 8 GB, 1M tokens ran at 3.28 tok/s with the cache in RAM and 1.47 tok/s at f16; CPU-only ran at 15.0 tok/s at 1M with q4_0 KV. So it is real, but on a small card it is a CPU job, and prefill is the slow half: about 13 minutes for 31k tokens on an i5-13400."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Qwen4 35B A3B need YaRN or any context extension?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The native context length is 1,048,576 tokens. The hybrid architecture — 30 Gated DeltaNet layers with fixed-size state and 10 sparse-attention layers holding a 2,048-token attention budget — is what keeps the cache at 20,480 bytes per token at f16."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Qwen4 35B A3B better than Qwen3.8-27B?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It is better at almost everything that involves acting over many steps: Terminal Bench 21.2 vs 5.6, DeepSWE 61.8 vs 42.2, NL2Repo 51.7 vs 42.3, APEX-Agents 59.0 vs 47.5, HealthBench Professional 47.4 vs 29.8, and it supports 1M tokens natively against 262K with YaRN. The dense Qwen3.8-27B still wins GPQA (89.2 vs 86.9), and it is simpler to run at ~16 GB quantised. Pick by workload: agentic work goes to Qwen4, hard knowledge questions go to the 27B."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I run Qwen4 35B A3B with llama.cpp?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Build mainline llama.cpp from PR #33626 or later, download an Unsloth GGUF (both shards plus the engram shard), and start llama-server with --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU , plus --spec-type draft-mtp --spec-draft-n-max 2 for the 1.3× MTP speedup. Sampling for thinking mode is temperature 1.0, top_p 0.95, top_k 20, min_p 0.0. Ollama users can ollama run qwen4:35b-a3b (37 GB, requires Ollama 0.40.21 or newer)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Qwen4 35B A3B really open source?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The weights are released under Apache 2.0, which permits commercial use, and the model card lists the mainline support (llama.cpp, Ollama, MLX, Unsloth, LiteRT-LM) and serving stacks (vLLM, SGLang, TokenSpeed). Alibaba also serves it as a hosted API under the name qwen4-35b-a3b on Qwen Cloud, which is a separate paid service and not required to use the open weights."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="docs-page blog-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a href="../docs/index.html">Docs</a>
+        <a class="active" aria-current="page" href="index.html">Blog</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="post-wrap" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers</span></nav>
+    <article class="doc post">
+        <h1>Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers</h1>
+        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 37 min read</p>
+        <figure class="post-hero"><img src="images/qwen4-35b-a3b-hero.png" alt="Qwen4 35B A3B — deep dive into architecture, memory math and local measurements" width="1440" height="760" fetchpriority="high" decoding="async"></figure>
+<p>Qwen4-35B-A3B is the model that made a <strong>1M-token context</strong> something you can actually run at home. It arrived on <strong>4 December 2026</strong> as the first open-weight member of the Qwen4 family and the first mid-size one, under <strong>Apache 2.0</strong> — 35B parameters in total, <strong>3B active per token</strong>, 40 layers of a hybrid linear/sparse attention design, and a checkpoint that is bigger than its name suggests.</p>
+<p>This is a working deep dive, not a launch recap. It covers the architecture layer by layer, the memory arithmetic you need before you download anything, the benchmark tables read honestly (vendor numbers next to independent ones), and <strong>first-hand measurements on an RTX 4060 8 GB and an i5-13400</strong> — including a finding that surprises most people: past roughly 300k tokens of context, this model is faster with <strong>no GPU at all</strong> than with an 8 GB card.</p>
+<p>Every number below is labelled by where it comes from:</p>
+<ul>
+<li><strong>Qwen</strong> — the model card and Qwen&#39;s official benchmark table.</li>
+<li><strong>Unsloth</strong> — the quantisation tables, engram analysis and MTP measurements published with their GGUFs.</li>
+<li><strong>Artificial Analysis (AA)</strong> — independent evaluations, read live on 21 December 2026.</li>
+<li><strong>Measured here</strong> — our own runs, published in full in <a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a>.</li>
+</ul>
+<h2 id="executive-summary">Executive summary</h2>
+<ul>
+<li><strong>It is a 3B model at compute time and a 57B model at memory time.</strong> Qwen&#39;s own spec line reads &quot;35B with 3B activated, plus 20B n-gram embedding and 2B MTP&quot;. Plan your RAM and VRAM for ~57B parameters, not 35B.</li>
+<li><strong>The context window is native, not extrapolated.</strong> 1,048,576 tokens with no YaRN. It gets there with a 3:1 hybrid: <strong>30 Gated DeltaNet layers</strong> (linear attention, fixed-size state) for every <strong>10 Qwen Sparse Attention layers</strong> that actually hold a KV cache.</li>
+<li><strong>The KV cache is tiny for the context it supports.</strong> We measured <strong>20,480 bytes per token</strong> at f16 — 80 MiB at 4k, 1.95 GiB at 100k, <strong>20.0 GiB at 1M</strong>. Quantised to q4_0 it is 5.62 GiB at 1M.</li>
+<li><strong>4-bit is cheap and good.</strong> Unsloth&#39;s <code>UD-IQ4_XS</code> is 32.0 GB to download, <strong>20.5 GB resident</strong> once the 11.5 GB engram table sits on disk, and scores 95.2% of BF16 accuracy on Unsloth&#39;s mix. <code>UD-Q4_K_M</code> — the build Jynuu ships — is 35.2 GB (32.77 GiB) and 23.7 GB resident.</li>
+<li><strong>It wins where work is long, loses where knowledge is static.</strong> On Qwen&#39;s own table it beats the dense <strong>Qwen3.8-27B</strong> on 10 of 12 benchmarks, loses GPQA (86.9 vs 89.2) and ties Chartography. Against the ~125B <strong>Qwen3.8-Flash-Next</strong> it splits 6–6. On AA&#39;s independent index it scores <strong>24</strong> at <code>xhigh</code> against a median of 17 for open 4B–40B models — but it is <strong>very verbose (279k output tokens per task vs a median of 87.7k)</strong> and <strong>slow per task (45.8 minutes vs 20.2)</strong>.</li>
+<li><strong>On an RTX 4060 8 GB it is usable, not fast.</strong> 40.5 tok/s at 4k, 30.7 at 32k, 30.2 at 100k with q8_0 KV, 29.3 at 200k with q4_0 KV. At 1M the card collapses to 3.28 tok/s while <strong>CPU-only holds 15.0 tok/s from 4k to 1M</strong>.</li>
+<li><strong>Buy it for agentic work with a 24 GB card or better.</strong> Skip it for GPQA-style knowledge QA, and skip it on 8 GB if you need speed at very long context.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Released</td>
+<td>4 December 2026 (MTP module updated 7 December 2026)</td>
+</tr>
+<tr>
+<td>License</td>
+<td>Apache 2.0</td>
+</tr>
+<tr>
+<td>Parameters</td>
+<td>35B total, 3B active + 20B n-gram embedding + 2B MTP</td>
+</tr>
+<tr>
+<td>Layers</td>
+<td>40 in 10 blocks: 3 × (Gated DeltaNet → MoE) + 1 × (Qwen Sparse Attention → MoE)</td>
+</tr>
+<tr>
+<td>Experts</td>
+<td>256 routed, top-8 + 1 shared, expert intermediate size 512</td>
+</tr>
+<tr>
+<td>Hidden size / vocab</td>
+<td>2,048 / 248,320 (padded)</td>
+</tr>
+<tr>
+<td>Native context</td>
+<td>1,048,576 tokens, no YaRN</td>
+</tr>
+<tr>
+<td>Inputs → outputs</td>
+<td>text, image, video → text</td>
+</tr>
+<tr>
+<td>Reasoning efforts</td>
+<td><code>off</code>, <code>low</code>, <code>high</code> (default), <code>xhigh</code></td>
+</tr>
+<tr>
+<td>KV cache, f16</td>
+<td>20,480 bytes/token measured + 68 MiB fixed recurrent state</td>
+</tr>
+<tr>
+<td>4-bit download</td>
+<td>32.0–36.2 GB (Unsloth UD builds); 20.5–24.7 GB with the engram on disk</td>
+</tr>
+<tr>
+<td>Full precision</td>
+<td>114 GB (Ollama <code>bf16</code> tag)</td>
+</tr>
+</tbody></table>
+<h2 id="why-a-35b-a3b-exists-the-24-gb-problem">Why a 35B A3B exists: the 24 GB problem</h2>
+<p>A dense 27B model — like Qwen3.8-27B from August 2026 — takes about 16 GB at 4-bit. That fits a 24 GB card and leaves room for a reasonable KV cache. Going denser to get more capability is a straight line: a dense 70B is ~40 GB at 4-bit and no longer fits a single consumer card.</p>
+<p>A mixture-of-experts model breaks that line. Qwen4-35B-A3B keeps <strong>35B parameters in memory</strong> but routes each token through <strong>8 of 256 experts plus one shared expert</strong>, so the arithmetic per token is that of a ~3B model while the knowledge capacity is that of a ~35B one. That is the &quot;A3B&quot; in the name.</p>
+<p>The catch is that the <em>memory</em> side does not get the discount:</p>
+<ol>
+<li><strong>All 256 experts have to be somewhere.</strong> At 4-bit that is ~20.4 GB of expert weights for <code>UD-Q4_K_M</code> alone, plus attention, embeddings and the rest — 23.7 GB resident.</li>
+<li><strong>Which 8 experts a token needs changes every token.</strong> If the experts don&#39;t fit in VRAM, they come from system RAM or SSD, and decode speed becomes a question of how well you cache them. Unsloth&#39;s numbers make the point bluntly: on a 24 GB card, <code>--moe-cache-mib</code> takes decode from <strong>69–72 tok/s to 131–138 tok/s</strong>.</li>
+<li><strong>There is a third thing in the file.</strong> A 20B-parameter n-gram embedding table (&quot;PLE&quot; in Qwen&#39;s spec, &quot;engram&quot; in Unsloth&#39;s tooling) rides along in the checkpoint. It is read, not multiplied, so it can live on the SSD — but it is 11.5 GB of your download.</li>
+</ol>
+<p>Qwen&#39;s framing is that the hybrid attention plus n-gram embeddings give &quot;a drastically reduced cache footprint&quot; and &quot;improved model quality without extra compute or accelerator memory overhead&quot;. The second half of that sentence is the key promise: the engram buys quality without touching compute.</p>
+<h2 id="inside-the-architecture">Inside the architecture</h2>
+<p><img src="images/qwen4-architecture.png" alt="Qwen4 35B A3B architecture: one block of four layers repeated ten times, with a 256-expert MoE after every layer, plus the PLE/Engram table and the MTP draft head" loading="lazy" decoding="async"></p>
+<h3 id="the-10-block-layout-three-linear-layers-for-every-full-attention-layer">The 10-block layout: three linear layers for every full-attention layer</h3>
+<p>Qwen&#39;s layout string is <code>10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE))</code>. Forty layers, four kinds of work:</p>
+<p><strong>Gated DeltaNet (30 of 40 layers).</strong> A linear-attention layer: instead of appending a K/V entry for every token and re-reading all of them at every step, it updates a <strong>fixed-size recurrent state</strong> — 32 value heads, 16 query/key heads, head dimension 128. Its per-token cost does not grow with context, and it keeps <strong>no growing KV cache</strong>. This is where most of the &quot;1M context is affordable&quot; comes from.</p>
+<p><strong>Qwen Sparse Attention (10 of 40 layers).</strong> A real attention layer — 16 query heads, <strong>2 KV heads</strong> (head dimension 256, RoPE dimension 64) — but a sparse one. An indexer (MQA, 4 query heads + 1 shared key head, dimension 128) picks a budget of <strong>512 blocks, or 2,048 tokens</strong>, for each query to read. So each token attends to a chosen ~2k-token subset of history, and <strong>only these 10 layers hold a KV cache</strong>.</p>
+<p><strong>Mixture of Experts (all 40 layers).</strong> After every attention layer — linear or sparse — sits a 256-expert MoE with top-8 routing plus one shared expert. Hidden size 2,048; expert intermediate size 512; gated residual with 4 branches at bottleneck rank 256. The shared expert is always on, which is part of why the &quot;active&quot; count is quoted as 3B and not the raw top-8 share.</p>
+<p><strong>The n-gram table (layer 2).</strong> A 10,000,000-entry bigram/trigram embedding table (&quot;N-gram Embedding: 10,000,000 (bigrams/trigrams at layer 2)&quot;) that contributes 20B parameters.</p>
+<h3 id="the-kv-cache-arithmetic-derived">The KV cache arithmetic, derived</h3>
+<p>With 2 KV heads, head dimension 256, and only 10 of 40 layers holding a cache, the f16 cost per token is:</p>
+<pre><code>per layer, per token: 2 (K and V) × 2 heads × 256 dim × 2 bytes = 2,048 bytes
+all 10 layers:        2,048 × 10 = 20,480 bytes per token (20 KiB)
+</code></pre>
+<p>We confirmed 20,480 bytes/token from the shipped GGUF header and from llama.cpp&#39;s own allocations: <strong>80 MiB at 4k, 640 MiB at 32k, 1.95 GiB at 100k</strong>, exactly 20,480 bytes per token. On top of that sits a <strong>fixed 68 MiB recurrent state</strong> for the DeltaNet layers — constant, whatever the context.</p>
+<p>A dense 40-layer model with the same 2 KV heads and 256-dim heads would pay <strong>81,920 bytes/token</strong> — four times more — and 1M tokens would be 80 GiB of cache. Qwen4-35B-A3B pays 20.0 GiB at f16, 10.6 GiB at q8_0, 5.62 GiB at q4_0. That is the whole trick.</p>
+<p>One discrepancy worth knowing: Mostly Quantized&#39;s per-layer count, quoted in launch coverage, says <strong>~25 KiB per token at FP16</strong>. The GGUF header and the allocations we measured say 20,480 bytes. The 25 KiB figure is about 25% more conservative — harmless for planning, but use the measured number if you are doing exact arithmetic.</p>
+<h3 id="the-20b-n-gram-table-and-why-it-lives-on-disk">The 20B n-gram table, and why it lives on disk</h3>
+<p>The engram is a hash table of bigrams and trigrams at layer 2, and it is <strong>20B of the checkpoint&#39;s ~57B parameters</strong>. In the GGUF it appears as a separate tensor (<code>per_layer_token_embd</code>) that Unsloth ships as the last shard of each quant. In <code>UD-Q4_K_M</code> that shard is the <strong>second file, 11,520,258,240 bytes (10.7 GiB)</strong> — the first file is 23,664,328,800 bytes (22.0 GiB).</p>
+<p>Because it is a lookup table rather than a matrix multiply, it can be offloaded independently:</p>
+<pre><code class="language-bash">--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU
+</code></pre>
+<p>With that, llama.cpp reads the table from the SSD on demand. Unsloth says moving the engram to SSD saves <strong>over 30% of RAM/VRAM</strong>, and their hardware table shows why: <code>UD-Q4_K_M</code> is 35.2 GB as a download, but only <strong>23.7 GB of weights</strong> remain once the engram is on disk.</p>
+<p>The engram has its own precision ladder, and it matters more than you might think:</p>
+<table>
+<thead>
+<tr>
+<th>Engram file</th>
+<th>Table type</th>
+<th>Size</th>
+<th>Mean KLD (with <code>UD-Q4_K_XL</code>)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>engram-BF16</code></td>
+<td>BF16</td>
+<td>40.96 GB</td>
+<td>0.0352</td>
+<td>lossless reference</td>
+</tr>
+<tr>
+<td><code>engram-Q8_0</code></td>
+<td>Q8_0</td>
+<td>21.76 GB</td>
+<td>0.0352</td>
+<td>same table as UD-Q6/Q8 builds</td>
+</tr>
+<tr>
+<td><code>engram-Q5_1</code></td>
+<td>Q5_1</td>
+<td>15.36 GB</td>
+<td>0.0358</td>
+<td>same table as UD-Q5 builds</td>
+</tr>
+<tr>
+<td><code>engram-IQ4_NL</code></td>
+<td>IQ4_NL</td>
+<td>11.52 GB</td>
+<td>0.0375</td>
+<td>same table as UD-IQ1…UD-Q4_K_XL</td>
+</tr>
+</tbody></table>
+<p>On 32K-token WikiText documents, a Q8_0 table reduced mean KLD by about <strong>6%</strong> on <code>UD-Q4_K_XL</code>; BF16 showed <strong>no improvement over Q8_0</strong>; and dropping <code>UD-Q8_K_XL</code> from a Q8_0 table to IQ4_NL raised mean KLD by <strong>33%</strong>. If you have RAM to spare and care about long documents, the <code>--ple</code> flag lets you swap the table without re-downloading the model.</p>
+<h3 id="mtp-a-free-13-on-top">MTP: a free 1.3× on top</h3>
+<p>The checkpoint also carries a <strong>Multi-Token Prediction (MTP) module</strong> — one extra layer, trained with multi-steps, about 2B parameters, sharing the model&#39;s token embedding and output layer. In a quant it is small: 0.49 GB at Q4_K for the smallest builds, <strong>0.59 GB for the IQ4/Q4 builds</strong>, up to 1.72 GB at BF16 in <code>UD-Q8_K_XL</code>. There is no separate file and no <code>-md</code> flag; every Qwen4 GGUF includes the head.</p>
+<p>Qwen shipped an updated MTP module on <strong>7 December 2026</strong> for generation speed, with the main weights unchanged. Unsloth measured <strong>~1.3× faster decoding</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Device (UD-Q4_K_XL, greedy, thinking off)</th>
+<th>No draft (code / prose)</th>
+<th><code>n-max 1</code></th>
+<th><code>n-max 3</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX 5090 32 GB</td>
+<td>174.9 / 168.6</td>
+<td>224.0 (1.28×) / 205.3 (1.22×)</td>
+<td>221.2 (1.27×) / 174.9 (1.04×)</td>
+</tr>
+<tr>
+<td>Mac M5 Max 128 GB</td>
+<td>91.2 / 91.2</td>
+<td>118.5 (1.30×) / 111.1 (1.22×)</td>
+<td>118.8 (1.30×) / 95.9 (1.05×)</td>
+</tr>
+<tr>
+<td>RTX Spark 128 GB</td>
+<td>62.8 / 62.8</td>
+<td>81.3 (1.29×) / 75.1 (1.20×)</td>
+<td>84.9 (1.35×) / 65.8 (1.05×)</td>
+</tr>
+</tbody></table>
+<p><strong>Draft depth 2 is the recommended default</strong> (<code>--spec-type draft-mtp --spec-draft-n-max 2</code>). Acceptance rate is about 0.89 at depth 1, 0.68 at depth 2 and 0.48–0.51 at depth 3; depths 3 and 4 were slower than depth 2. On an A100, depth 2 gave 216–219 tok/s against 195–196 at depth 1. Our own CPU-only runs agree in direction but not in size: <strong>13% at 4k</strong> (15.4 tok/s with the MTP head vs 13.6 without) and <strong>6% at 100k</strong> (14.8 vs 13.9) — and Jynuu&#39;s CPU-only plan currently turns drafting off, which leaves that gain on the table.</p>
+<h2 id="the-parameter-bill-35b-is-not-the-number-you-plan-memory-with">The parameter bill: 35B is not the number you plan memory with</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Parameters</th>
+<th>What it does</th>
+<th>Where it lives</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Backbone (attention + MoE)</td>
+<td>35B total, <strong>3B active</strong></td>
+<td>the transformer</td>
+<td>GPU / RAM</td>
+</tr>
+<tr>
+<td>N-gram embedding (PLE / Engram)</td>
+<td>20B</td>
+<td>bigram/trigram lookups at layer 2</td>
+<td>can live on CPU or SSD</td>
+</tr>
+<tr>
+<td>MTP draft head</td>
+<td>2B</td>
+<td>speculative decoding</td>
+<td>small, lives with the weights</td>
+</tr>
+<tr>
+<td><strong>Checkpoint total</strong></td>
+<td><strong>~57B</strong></td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+<p>Unsloth&#39;s full quant table — measured on a B200 with llama-bench (<code>-fa on</code>, engram on CPU, 5 repeats) — is the best single view of the trade-off. Accuracy is across GSM8K, MATH-500, CRUXEval-O and MMLU-Pro (300 questions, four samples, thinking on) against BF16 at 95.3%:</p>
+<table>
+<thead>
+<tr>
+<th>Quant</th>
+<th>Download</th>
+<th>Weights with engram on disk</th>
+<th>Accuracy vs BF16</th>
+<th>Mean KLD</th>
+<th>Decode, B200 tg128</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>UD-IQ1_S</code></td>
+<td>21.3 GB</td>
+<td>9.8 GB</td>
+<td>89.6% (−5.8)</td>
+<td>0.3008</td>
+<td>168.2 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-IQ2_XS</code></td>
+<td>24.5 GB</td>
+<td>13.0 GB</td>
+<td>93.8% (−1.6)</td>
+<td>0.1616</td>
+<td>162.4 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-Q3_K_XL</code></td>
+<td>30.9 GB</td>
+<td>19.4 GB</td>
+<td>94.0% (−1.3)</td>
+<td>0.0569</td>
+<td>170.6 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-IQ4_XS</code></td>
+<td>32.0 GB</td>
+<td>20.5 GB</td>
+<td><strong>95.2% (−0.1)</strong></td>
+<td>0.0532</td>
+<td>172.3 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-Q4_K_M</code></td>
+<td>35.2 GB</td>
+<td>23.7 GB</td>
+<td>94.4% (−0.9)</td>
+<td>0.0387</td>
+<td>169.7 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-Q4_K_XL</code></td>
+<td>36.2 GB</td>
+<td>24.7 GB</td>
+<td>95.0% (−0.3)</td>
+<td>0.0375</td>
+<td>167.3 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-Q6_K_XL</code></td>
+<td>52.2 GB</td>
+<td>30.5 GB</td>
+<td>94.9% (−0.4)</td>
+<td>0.0247</td>
+<td>167.9 tok/s</td>
+</tr>
+<tr>
+<td><code>UD-Q8_K_XL</code></td>
+<td>62.3 GB</td>
+<td>40.5 GB</td>
+<td>94.8% (−0.5)</td>
+<td>0.0171</td>
+<td>152.5 tok/s</td>
+</tr>
+</tbody></table>
+<p>How to read it:</p>
+<ul>
+<li><strong>The accuracy column is noisy; KLD is the better signal.</strong> Four-sample accuracy moves by a point or so between neighbouring quants, so <code>UD-IQ4_XS</code> (95.2%) beating <code>UD-Q4_K_XL</code> (95.0%) is noise, not a discovery. Mean KLD falls monotonically with size, which is what you&#39;d expect: 0.0532 at <code>UD-IQ4_XS</code>, 0.0375 at <code>UD-Q4_K_XL</code>, 0.0171 at <code>UD-Q8_K_XL</code>.</li>
+<li><strong><code>UD-IQ1_S</code> is the cliff.</strong> 89.6% is −5.8 points on the mix, KLD 0.3008 — six times the error of <code>UD-IQ4_XS</code> — and it is the only quant Unsloth flags as clearly worse on long context (0.983 pooled over 32K/64K/128K against 1.000 for the 4-bit builds). Do not run it unless 21 GB of download is all you have.</li>
+<li><strong><code>UD-IQ4_XS</code> is the value pick for 24 GB cards</strong>, and it is Unsloth&#39;s own recommendation for 24 GB devices: 32.0 GB to download, 20.5 GB resident, 4.2 GB smaller than <code>UD-Q4_K_XL</code> for KLD 0.0532 vs 0.0375.</li>
+<li><strong><code>UD-Q4_K_M</code> — the build Jynuu&#39;s catalogue ships — is a middle choice</strong>: 35.2 GB download (32.77 GiB over two shards), 23.7 GB resident, KLD 0.0387, within 0.0012 of <code>UD-Q4_K_XL</code>.</li>
+<li><strong>Above 4-bit the returns are small.</strong> Going from <code>UD-Q4_K_XL</code> to <code>UD-Q8_K_XL</code> cuts KLD by 54% but adds 26 GB of download and 16 GB of resident memory, and B200 decode actually drops (167.3 → 152.5 tok/s) because more bytes move per token.</li>
+<li><strong>Quantisation does not break tool calling, long context or vision.</strong> On BFCL v3 AST (200 items × 2 samples), every quant from <code>UD-IQ2_XXS</code> up scored 0.860–0.885 against 0.870 for <code>UD-Q8_K_XL</code> — differences inside the confidence interval. On the RULER-style long-context set, <code>UD-Q3_K_XL</code>, <code>UD-IQ4_XS</code> and <code>UD-Q4_K_XL</code> all scored <strong>1.000</strong> at 32K, 64K and 128K. On 300 vision items, Q4–Q8 builds all landed at 0.868–0.888.</li>
+</ul>
+<p>Ollama&#39;s tags tell the same story in round numbers: <code>qwen4:latest</code> and <code>qwen4:35b-a3b</code> are <strong>37 GB</strong> (with <code>q4_K_M</code> as a separate tag at the same size), and <code>qwen4:35b-a3b-bf16</code> is <strong>114 GB</strong> — matching the ~113.6 GB full-precision figure quoted in launch coverage.</p>
+<h2 id="memory-math-what-context-actually-costs">Memory math: what context actually costs</h2>
+<p><img src="images/qwen4-kv-cache.png" alt="KV cache size by context length for Qwen4 35B A3B at f16, q8_0 and q4_0, from 4k to 1M tokens" loading="lazy" decoding="async"></p>
+<p>Weights are the fixed cost. KV is the variable cost, and on this model it is unusually cheap:</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>f16 KV</th>
+<th>q8_0 KV</th>
+<th>q4_0 KV</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td>80 MiB</td>
+<td>42 MiB</td>
+<td>22 MiB</td>
+</tr>
+<tr>
+<td>32k</td>
+<td>640 MiB</td>
+<td>340 MiB</td>
+<td>180 MiB</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>1.95 GiB</td>
+<td>1.04 GiB</td>
+<td>0.55 GiB</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>3.91 GiB</td>
+<td>2.08 GiB</td>
+<td>1.10 GiB</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>9.77 GiB</td>
+<td>5.19 GiB</td>
+<td>2.75 GiB</td>
+</tr>
+<tr>
+<td>1M</td>
+<td><strong>20.0 GiB</strong></td>
+<td><strong>10.6 GiB</strong></td>
+<td><strong>5.62 GiB</strong></td>
+</tr>
+</tbody></table>
+<p>Add the weights and you get the real question — <em>what fits where</em>:</p>
+<table>
+<thead>
+<tr>
+<th>Machine</th>
+<th>Sensible quant</th>
+<th>Realistic context</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>8 GB GPU (RTX 4060)</td>
+<td><code>UD-Q4_K_M</code></td>
+<td>4k–200k with quantised KV; 32k is the sweet spot</td>
+<td>measured below; experts mostly in RAM/SSD</td>
+</tr>
+<tr>
+<td>12 GB GPU</td>
+<td><code>UD-IQ2_XXS</code> or 3-bit</td>
+<td>short to medium</td>
+<td>Unsloth: 12 GB RAM+VRAM → <code>UD-IQ2_XXS</code>; 3-bit runs on 18 GB</td>
+</tr>
+<tr>
+<td>16 GB GPU (RTX 5080, RX 9070 XT)</td>
+<td><code>UD-Q3_K_XL</code></td>
+<td>medium</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>24 GB GPU (RTX 4090, RX 7900 XTX)</td>
+<td><code>UD-IQ4_XS</code></td>
+<td>200k comfortably, 500k tight</td>
+<td>20.5 GB weights + 1.1 GiB (200k q4_0) = 21.6 GB</td>
+</tr>
+<tr>
+<td>32 GB GPU / Mac</td>
+<td><code>UD-Q4_K_XL</code></td>
+<td>1M with q4_0 KV is right at the edge</td>
+<td>24.7 GB weights + 5.62 GiB = 30.3 GB before buffers</td>
+</tr>
+<tr>
+<td>48 GB+</td>
+<td><code>UD-Q4_K_XL</code> or <code>UD-Q8_K_XL</code></td>
+<td>1M comfortably</td>
+<td></td>
+</tr>
+<tr>
+<td>CPU only, 32 GB RAM</td>
+<td><code>UD-Q4_K_M</code></td>
+<td>1M with q4_0 KV at ~15 tok/s</td>
+<td>measured; 23.7 GB weights on disk + 5.62 GiB cache</td>
+</tr>
+</tbody></table>
+<p>Two things follow from the table. First, <strong>the engram is what decides whether a 24 GB card works</strong>: 23.7 GB resident leaves nothing for KV, 20.5 GB leaves room for 200k. Second, <strong>KV quantisation is not a quality decision on this model</strong> — Unsloth&#39;s long-context test shows no measurable degradation at q4_0 for the 4-bit builds — so the only reason to keep f16 KV is that you have the memory to spare.</p>
+<h2 id="benchmarks-the-vendor-table-and-the-independent-numbers">Benchmarks: the vendor table and the independent numbers</h2>
+<h3 id="qwen39s-official-table">Qwen&#39;s official table</h3>
+<p>Qwen&#39;s model card reports these scores (transcribed in Unsloth&#39;s guide; Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase and AutomationBench-AA are cited from Artificial Analysis, APEX-Agents from the Mercor leaderboard):</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Qwen4-35B-A3B</th>
+<th>Qwen3.8-Flash-Next</th>
+<th>Qwen3.8-27B</th>
+<th>Inkling2 Mini</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Terminal Bench 4.1</td>
+<td>21.2</td>
+<td><strong>24.2</strong></td>
+<td>5.6</td>
+<td>5.6</td>
+</tr>
+<tr>
+<td>DeepSWE v1.1</td>
+<td><strong>61.8</strong></td>
+<td>58.7</td>
+<td>42.2</td>
+<td>48.2</td>
+</tr>
+<tr>
+<td>FrontierCode-AA 2.0</td>
+<td>16.1</td>
+<td><strong>27.1</strong></td>
+<td>14.9</td>
+<td>15.1</td>
+</tr>
+<tr>
+<td>NL2Repo</td>
+<td><strong>51.7</strong></td>
+<td>48.1</td>
+<td>42.3</td>
+<td>41.8</td>
+</tr>
+<tr>
+<td>APEX-Agents v1.1</td>
+<td>59.0</td>
+<td><strong>61.0</strong></td>
+<td>47.5</td>
+<td>50.9</td>
+</tr>
+<tr>
+<td>Work360</td>
+<td>42.9</td>
+<td><strong>43.7</strong></td>
+<td>37.1</td>
+<td>30.4</td>
+</tr>
+<tr>
+<td>AA-Briefcase v1.1 (Elo)</td>
+<td>1486</td>
+<td><strong>1567</strong></td>
+<td>1391</td>
+<td>1263</td>
+</tr>
+<tr>
+<td>AutomationBench-AA</td>
+<td><strong>57.9</strong></td>
+<td>55.9</td>
+<td>48.2</td>
+<td>41.8</td>
+</tr>
+<tr>
+<td>HealthBench Professional</td>
+<td><strong>47.4</strong></td>
+<td>34.8</td>
+<td>29.8</td>
+<td>45.7</td>
+</tr>
+<tr>
+<td>GPQA</td>
+<td>86.9</td>
+<td><strong>91.7</strong></td>
+<td>89.2</td>
+<td>86.9</td>
+</tr>
+<tr>
+<td>Chartography</td>
+<td><strong>27.8</strong></td>
+<td>24.6</td>
+<td>27.8</td>
+<td>22.1</td>
+</tr>
+<tr>
+<td>VideoIndex</td>
+<td><strong>52.9</strong></td>
+<td>51.4</td>
+<td>51.9</td>
+<td>44.0</td>
+</tr>
+</tbody></table>
+<h3 id="artificial-analysis-independent-read-21-december-2026">Artificial Analysis, independent (read 21 December 2026)</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Qwen4 35B A3B (<code>xhigh</code>)</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AA Intelligence Index v5.1</td>
+<td><strong>24</strong></td>
+<td>median for open 4B–40B: 17; #2 of 6 in class</td>
+</tr>
+<tr>
+<td>AA Intelligence Index, non-reasoning</td>
+<td>14</td>
+<td></td>
+</tr>
+<tr>
+<td>AA-Briefcase v1.1</td>
+<td>1488</td>
+<td>Elo</td>
+</tr>
+<tr>
+<td>AutomationBench-AA v1.5</td>
+<td>49.1%</td>
+<td>Qwen&#39;s table reports 57.9 on an unversioned run</td>
+</tr>
+<tr>
+<td>Terminal-Bench 4.1</td>
+<td>21.2%</td>
+<td>matches the vendor table exactly</td>
+</tr>
+<tr>
+<td>FrontierCode-AA 2.0</td>
+<td>16.1%</td>
+<td>matches the vendor table exactly</td>
+</tr>
+<tr>
+<td>GDP.pdf v1.1</td>
+<td>31.4%</td>
+<td></td>
+</tr>
+<tr>
+<td>HLE-Diamond</td>
+<td>11.1%</td>
+<td></td>
+</tr>
+<tr>
+<td>AA-Omniscience v1.1 accuracy</td>
+<td>18.93%</td>
+<td>non-hallucination rate 79.56%</td>
+</tr>
+<tr>
+<td>MMMU-Pro</td>
+<td>76%</td>
+<td></td>
+</tr>
+<tr>
+<td>CritPt v2 (hard subset)</td>
+<td>13.5%</td>
+<td></td>
+</tr>
+<tr>
+<td>Terminal-Bench-Science 0.1</td>
+<td>5.2%</td>
+<td></td>
+</tr>
+<tr>
+<td>FrontierPhysics</td>
+<td>2.0%</td>
+<td></td>
+</tr>
+<tr>
+<td>MLCR-AA</td>
+<td>5.6%</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>And the efficiency side, which AA measures as carefully as accuracy:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Qwen4 35B A3B</th>
+<th>Class median</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Output tokens per Index task</td>
+<td><strong>279k</strong></td>
+<td>87.7k</td>
+</tr>
+<tr>
+<td>Time per Index task</td>
+<td><strong>45.8 min</strong></td>
+<td>20.2 min</td>
+</tr>
+<tr>
+<td>Input tokens per Index task</td>
+<td>34.3M</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Output speed (providers)</td>
+<td>101 tok/s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Time to first answer token</td>
+<td>40.4 s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cost per Index task (Qwen Cloud prices)</td>
+<td>$0.71</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h3 id="how-to-read-the-two-tables">How to read the two tables</h3>
+<p><strong>Against the dense Qwen3.8-27B, it wins 10 of 12 and loses the one that measures stored knowledge.</strong> Wins: Terminal Bench (21.2 vs 5.6, nearly 4×), DeepSWE (61.8 vs 42.2), FrontierCode (16.1 vs 14.9), NL2Repo (51.7 vs 42.3), APEX-Agents (59.0 vs 47.5), Work360 (42.9 vs 37.1), AA-Briefcase (1486 vs 1391), AutomationBench (57.9 vs 48.2), HealthBench Professional (47.4 vs 29.8) and VideoIndex (52.9 vs 51.9). It ties Chartography at 27.8 and loses <strong>GPQA, 86.9 vs 89.2</strong> — the only row the 27B takes. That is a clean statement of what the architecture buys: long-horizon, tool-using, multi-step delivery improves a lot; textbook physics does not.</p>
+<p><strong>Against Qwen3.8-Flash-Next, it is a 6–6 split at roughly a third of the size.</strong> The ~125B sibling takes Terminal Bench (24.2 vs 21.2), FrontierCode (27.1 vs 16.1), APEX-Agents (61.0 vs 59.0), Work360 (43.7 vs 42.9), AA-Briefcase (1567 vs 1486) and GPQA (91.7 vs 86.9). Qwen4 takes DeepSWE (61.8 vs 58.7), NL2Repo (51.7 vs 48.1), AutomationBench (57.9 vs 55.9), HealthBench (47.4 vs 34.8), Chartography (27.8 vs 24.6) and VideoIndex (52.9 vs 51.4). FrontierCode-AA is the biggest gap — 16.1 against 27.1 — and it is also the one AA independently confirms at 16.1, so treat it as real: this model is not the pick for the hardest agentic coding tasks in that suite.</p>
+<p><strong>The small-model column is humbling.</strong> Inkling2 Mini, a much smaller model, matches Qwen4 on GPQA (86.9) and gets close on HealthBench Professional (45.7 vs 47.4) and DeepSWE (48.2 vs 61.8).</p>
+<p><strong>The independent index agrees on the shape, not on the size of the win.</strong> AA puts Qwen4 at 24 on the Intelligence Index at <code>xhigh</code> (14 with thinking off), against a median of 17 for open-weights models of 4B–40B parameters. That is a genuinely strong result for the size class. But AA&#39;s write-up calls it &quot;notably slow per task and very verbose&quot;: 279k output tokens per task against a median of 87.7k, and 45.8 minutes per task against 20.2. On a hosted API that is a bill; on a local GPU it is wall-clock. At the 30 tok/s a 24 GB card delivers, <strong>279k tokens is about 2.6 hours of pure generation for one index task</strong>. &quot;Tokens are free locally&quot; is only half true.</p>
+<p><strong>Where the two tables disagree, versions explain most of it.</strong> Terminal-Bench 4.1 (21.2) and FrontierCode-AA 2.0 (16.1) match exactly. AA-Briefcase is 1486 on Qwen&#39;s table and 1488 on AA&#39;s page — rounding. AutomationBench-AA is the one real gap: 57.9 on Qwen&#39;s table against <strong>49.1% on AA&#39;s current v1.5 run</strong>. Use the independent number for v1.5 and treat 57.9 as an earlier version or configuration.</p>
+<p><strong>What AA&#39;s individual scores say.</strong> The profile is consistent with the vendor table: agentic work is decent (AutomationBench 49.1%, Terminal-Bench 21.2%, AA-Briefcase Elo 1488), hard science and encyclopaedic recall are weak (HLE-Diamond 11.1%, FrontierPhysics 2.0%, AA-Omniscience accuracy 18.93% with a 79.56% non-hallucination rate), and document/multimodal work is fine (GDP.pdf 31.4%, MMMU-Pro 76%). If your workload is &quot;read a lot, act for a long time, produce a file&quot;, this is the right shape. If it is &quot;answer a hard question from memory&quot;, it is not.</p>
+<h2 id="what-it-costs-to-run-reported-speeds-across-hardware">What it costs to run: reported speeds across hardware</h2>
+<p>Single-stream decode numbers from Unsloth, developers and launch-week coverage. Where the method is known, it is <code>UD-Q4_K_XL</code>, greedy, thinking off, mainline llama.cpp:</p>
+<table>
+<thead>
+<tr>
+<th>Hardware</th>
+<th>Setup</th>
+<th>Decode tok/s</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX 5090 32 GB</td>
+<td>no draft, code / prose</td>
+<td>174.9 / 168.6</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>RTX 5090 32 GB</td>
+<td>MTP <code>n-max 1</code></td>
+<td>224.0 / 205.3</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>RTX 5090 32 GB</td>
+<td>MTP <code>n-max 3</code></td>
+<td>221.2 / 174.9</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>Mac M5 Max 128 GB</td>
+<td>no draft → MTP <code>n-max 1</code></td>
+<td>91.2 → 118.5</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>RTX Spark 128 GB</td>
+<td>no draft → MTP <code>n-max 1</code></td>
+<td>62.8 → 81.3</td>
+<td>Unsloth</td>
+</tr>
+<tr>
+<td>RTX 5090</td>
+<td>single-stream, claimed</td>
+<td>512</td>
+<td>launch-week comparison</td>
+</tr>
+<tr>
+<td>RTX 4090 24 GB</td>
+<td>headline figure</td>
+<td>138</td>
+<td>launch-week coverage</td>
+</tr>
+<tr>
+<td>RTX 3060 12 GB + i5-14600K</td>
+<td>tuned expert cache, KV quant, MTP</td>
+<td>37 → ~71</td>
+<td>developer report</td>
+</tr>
+<tr>
+<td>H200 BF16</td>
+<td>single request / 64 concurrent</td>
+<td>330 / 2,660 total</td>
+<td>launch-week coverage</td>
+</tr>
+<tr>
+<td>B200</td>
+<td>llama-bench tg128, engram on CPU</td>
+<td>152–172 across quants</td>
+<td>Unsloth</td>
+</tr>
+</tbody></table>
+<p>The expert-cache table from Unsloth is the one to internalise if you are short on VRAM:</p>
+<table>
+<thead>
+<tr>
+<th>VRAM</th>
+<th>Decode with <code>--moe-cache-mib</code></th>
+<th>Decode normally</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>24 GB</td>
+<td><strong>131–138</strong></td>
+<td>69–72</td>
+</tr>
+<tr>
+<td>16 GB</td>
+<td>127</td>
+<td>70</td>
+</tr>
+<tr>
+<td>8 GB</td>
+<td>95</td>
+<td>53</td>
+</tr>
+</tbody></table>
+<p>Two observations. First, <strong>single-stream decode clusters in the same range across wildly different cards</strong> — 174.9 on a 5090, 152.5–172.3 on a B200, 91 on an M5 Max. At 3B active parameters one token is a small amount of arithmetic, so the bottleneck is expert gathering and memory traffic, not FLOPs; a data-centre GPU&#39;s advantage shows up at concurrency (the H200&#39;s 2,660 tok/s at 64 concurrent requests), not at batch 1. Second, <strong>the expert cache matters more than the card</strong>: 2× on 24 GB, 1.8× on 16 GB, 1.8× on 8 GB.</p>
+<p>For the least-effort path, Ollama carries <code>qwen4:35b-a3b</code> (and <code>qwen4:latest</code>) at <strong>37 GB</strong>, 1M context, vision, tools and thinking, with <code>off</code>/<code>low</code>/<code>high</code>/<code>xhigh</code> reasoning levels and <code>high</code> as the default. It had 1.9M downloads by 21 December 2026. Launch coverage notes Ollama 0.40.21+ is required and warns that the local API has no authentication by default — don&#39;t expose port 11434 to the internet.</p>
+<h2 id="measured-qwen4-35b-a3b-on-an-rtx-4060-8-gb-and-an-i5-13400">Measured: Qwen4 35B A3B on an RTX 4060 8 GB and an i5-13400</h2>
+<p>This is the part you won&#39;t find in a model card. Full tables and raw runs are in <a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a>.</p>
+<p><strong>Machine:</strong> RTX 4060 (8188 MiB VRAM), i5-13400 (6 performance + 4 efficiency cores, 16 threads), 31.7 GiB DDR5-5600 (~89 GB/s peak), llama.cpp b12977 (win-cuda-12.4-x64), <code>Qwen4-35B-A3B-UD-Q4_K_M</code> — 32.77 GiB over two shards.</p>
+<p><strong>Method:</strong> every row is 3–4 generations of one fixed prompt after the model reports loaded; the first generation of a fresh load is always slowest (cold page cache), so the tables report the warm runs. Decode is <code>predicted_per_second</code> from llama.cpp&#39;s own timings. All rows in the two main tables decode from <strong>position ~30</strong> — one short prompt, <code>cache_prompt: false</code> — so they price what the context <em>allocation</em> costs, not what deep-context attention costs. One separate test (below) fills the cache for real.</p>
+<p>Shared flags:</p>
+<pre><code>--load-mode mmap --lazy-mode on -fa on -np 1 --jinja --no-webui
+--spec-type draft-mtp --spec-draft-n-max 2
+</code></pre>
+<p>GPU rows add <code>-ngl 99 -t 8 -tb 8 --n-cpu-moe 40</code> with <code>--moe-cache-mib</code> set per row to whatever is left after weights and KV (<code>0</code> where KV consumes the budget), and <code>--no-kv-offload</code> only on rows marked <strong>RAM</strong> (without it the card over-commits VRAM and never finishes loading — at 200k f16 it sat at 7,907 of 8,188 MiB). CPU-only rows use <code>--device none -ngl 0 --no-kv-offload --no-op-offload -t 10 -tb 10</code>.</p>
+<h3 id="gpu-results-best-warm-run-per-row">GPU results (best warm run per row)</h3>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>KV</th>
+<th>KV size</th>
+<th>KV location</th>
+<th>Expert cache</th>
+<th>Best tok/s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td>f16</td>
+<td>80 MiB</td>
+<td>GPU</td>
+<td>4096 MiB</td>
+<td><strong>40.5</strong></td>
+</tr>
+<tr>
+<td>32k</td>
+<td>f16</td>
+<td>640 MiB</td>
+<td>GPU</td>
+<td>2859 MiB</td>
+<td><strong>30.7</strong></td>
+</tr>
+<tr>
+<td>100k</td>
+<td>f16</td>
+<td>1.95 GiB</td>
+<td>GPU</td>
+<td>2048 MiB</td>
+<td>24.8</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q8_0</td>
+<td>1.04 GiB</td>
+<td>GPU</td>
+<td>3072 MiB</td>
+<td><strong>30.2</strong></td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q4_0</td>
+<td>0.55 GiB</td>
+<td>GPU</td>
+<td>3584 MiB</td>
+<td>29.3</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td>3.91 GiB</td>
+<td>GPU</td>
+<td>256 MiB</td>
+<td>— load never finished (VRAM exhausted)</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td>3.91 GiB</td>
+<td>RAM</td>
+<td>256 MiB</td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q8_0</td>
+<td>2.08 GiB</td>
+<td>GPU</td>
+<td>2048 MiB</td>
+<td>26.3</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q4_0</td>
+<td>1.10 GiB</td>
+<td>GPU</td>
+<td>2816 MiB</td>
+<td><strong>29.3</strong></td>
+</tr>
+<tr>
+<td>500k</td>
+<td>f16</td>
+<td>9.77 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>3.1</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q8_0</td>
+<td>5.19 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q4_0</td>
+<td>2.75 GiB</td>
+<td>GPU</td>
+<td>1280 MiB</td>
+<td><strong>16.1</strong></td>
+</tr>
+<tr>
+<td>1M</td>
+<td>f16</td>
+<td>20.0 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>1.47</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q8_0</td>
+<td>10.6 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>2.50</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q4_0</td>
+<td>5.62 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td><strong>3.28</strong></td>
+</tr>
+</tbody></table>
+<h3 id="cpu-only-results">CPU-only results</h3>
+<p>No device at all. Same prompt, same build, same 32.77 GiB of weights paged from the same SSD:</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>Best KV type</th>
+<th>Best tok/s</th>
+<th>GPU best, same context</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td>f16</td>
+<td><strong>15.4</strong></td>
+<td>40.5</td>
+<td>GPU 2.6×</td>
+</tr>
+<tr>
+<td>32k</td>
+<td>q8_0</td>
+<td><strong>15.1</strong></td>
+<td>30.7</td>
+<td>GPU 2.1×</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q8_0</td>
+<td><strong>15.3</strong></td>
+<td>30.2</td>
+<td>GPU 2.0×</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td><strong>15.0</strong></td>
+<td>29.3</td>
+<td>GPU 2.0×</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q4_0</td>
+<td><strong>16.1</strong></td>
+<td>16.1</td>
+<td>tie (f16 KV: CPU 5.0× faster)</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q4_0</td>
+<td><strong>15.0</strong></td>
+<td>3.28</td>
+<td>CPU 4.6× (f16 KV: CPU 10.1× faster)</td>
+</tr>
+</tbody></table>
+<p><strong>On the CPU, context is free.</strong> 4k to 1M is 15.4 down to 14.8 tok/s — a 4% difference across a 256× change in context, with up to 20 GiB of KV allocated on a 31.7 GiB machine. The KV type does not matter either: 14.9–15.4 at 4k, 14.0–15.0 at 1M, and the best row in each context is whichever type won by noise.</p>
+<h3 id="does-filling-the-cache-change-that-no">Does filling the cache change that? No</h3>
+<p>The tables above decode from position ~30, where the KV cache is allocated but never read. So we filled it for real: a <strong>31,201-token prompt</strong>, prefilled once, then re-sent with <code>cache_prompt: true</code> so every measured token is generated with the whole cache behind it.</p>
+<table>
+<thead>
+<tr>
+<th>KV type</th>
+<th>Prefill</th>
+<th>Decode median at depth 31,201</th>
+<th>Depth 0, same type</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>f16</td>
+<td>38.3 tok/s</td>
+<td><strong>14.46</strong></td>
+<td>15.4</td>
+<td>−6%</td>
+</tr>
+<tr>
+<td>q8_0</td>
+<td>41.4 tok/s</td>
+<td>14.41</td>
+<td>15.3</td>
+<td>−6%</td>
+</tr>
+<tr>
+<td>q4_0</td>
+<td>39.2 tok/s</td>
+<td><strong>14.70</strong></td>
+<td>14.9</td>
+<td>−1%</td>
+</tr>
+</tbody></table>
+<p><strong>Filling the cache changed nothing.</strong> A bandwidth-bound path would have had to move 36% more bytes per token — 620 MiB of KV on top of ~1.7 GiB of active experts — and lost about a quarter of its speed. It lost 6%. So the CPU path is <strong>not bandwidth-saturated</strong>: 1.7 GiB in 65 ms is 26 GB/s against an 89 GB/s peak, and the extra KV traffic hides in the headroom. CPU decode here is bound by per-token overhead and by gathering 8 of 256 experts, not by bytes moved.</p>
+<p>Prefill is the honest price of a long conversation on this CPU: <strong>38–41 tok/s</strong>, about <strong>13 minutes</strong> to fill 31k tokens. That is also why the 1M rows work at all — the cache is filled once, then each new token reads it at roughly the same cost as no cache.</p>
+<h3 id="why-the-card-loses-past-300k-context-costs-twice">Why the card loses past ~300k: context costs twice</h3>
+<p>At position ~30 no row is reading anything close to the whole cache — the CPU table proves it, because 20 GiB per token would take 225 ms at DDR5&#39;s 89 GB/s peak, and the 1M f16 CPU row takes 67 ms in total. So the GPU slowdown is not attention reading the cache. Three probes at a fixed 4k context separate the real causes (absolute values run ~14% above the table&#39;s 4k row because this machine drifts between sessions; only the ratios are meaningful):</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>tok/s</th>
+<th>What changed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>KV on GPU, cache 4096 MiB</td>
+<td>46.3</td>
+<td>baseline</td>
+</tr>
+<tr>
+<td>KV on GPU, cache 0</td>
+<td>36.6</td>
+<td>the expert cache is worth <strong>26%</strong></td>
+</tr>
+<tr>
+<td>KV in RAM, cache 4096 MiB</td>
+<td>27.3</td>
+<td>the KV location is worth <strong>41%</strong></td>
+</tr>
+<tr>
+<td>KV in RAM, cache 0</td>
+<td>23.9</td>
+<td>both together, <strong>48%</strong></td>
+</tr>
+<tr>
+<td>32k, KV in RAM, cache 2859 MiB</td>
+<td>17.5</td>
+<td>a 640 MiB allocation instead of 80 MiB: another <strong>36%</strong></td>
+</tr>
+</tbody></table>
+<p>On the card, a larger context costs twice:</p>
+<ol>
+<li><strong>It takes VRAM the expert cache needed.</strong> Every MiB of KV is a MiB of experts that now comes from RAM. Worth 26% at 4k, and by 500k it is the whole budget.</li>
+<li><strong>It moves the cache to the compute unit once per token.</strong> With <code>--no-kv-offload</code> the engine shuttles the allocation over PCIe. The implied bandwidth is 30 GB/s at 1M f16 (680 ms for 20 GiB), 30 GB/s at 500k (322 ms for 9.77 GiB), 18 GB/s at 200k. Those are PCIe numbers, not DRAM numbers.</li>
+</ol>
+<p>That is why the big rows collapse and the CPU rows do not. On the CPU the cache is already where the compute is. On the card, offloading the KV cache turns &quot;free the VRAM&quot; into &quot;stream the cache every token&quot; — a trap above about 32k. <strong>Quantising the KV is the fix, not offloading it.</strong></p>
+<p><img src="images/qwen4-rtx4060-measured.png" alt="Measured decode speed against context length on an RTX 4060 8 GB and an i5-13400: the GPU leads by 2.1–2.6× up to 200k, then collapses below CPU-only past roughly 300k" loading="lazy" decoding="async"></p>
+<h3 id="recommended-settings-for-this-machine">Recommended settings for this machine</h3>
+<table>
+<thead>
+<tr>
+<th>Want</th>
+<th>Use</th>
+<th>Expect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fastest, agent history fits</td>
+<td>GPU, 32k, f16 KV</td>
+<td>~30 tok/s</td>
+</tr>
+<tr>
+<td>Long document, still fast</td>
+<td>GPU, 100k, q8_0 KV</td>
+<td>~30 tok/s</td>
+</tr>
+<tr>
+<td>Very long document</td>
+<td>GPU, 200k, q4_0 KV</td>
+<td>~29 tok/s</td>
+</tr>
+<tr>
+<td>500k</td>
+<td><strong>CPU only</strong>, q4_0 KV</td>
+<td>~16 tok/s</td>
+</tr>
+<tr>
+<td>Maximum context (1M)</td>
+<td><strong>CPU only</strong>, q4_0 KV</td>
+<td>~15 tok/s</td>
+</tr>
+<tr>
+<td>No usable GPU</td>
+<td>CPU, 32k, q8_0 KV</td>
+<td>~15 tok/s</td>
+</tr>
+</tbody></table>
+<p>On the CPU path the KV type is a <strong>RAM decision, not a speed decision</strong>: q4_0 at 1M saves 14.9 GiB and costs about 1% of throughput, measured both at position 0 and with 31,201 tokens of real context behind it.</p>
+<p><strong>One honest caveat about our 8 GB numbers.</strong> Unsloth&#39;s table shows <strong>95 tok/s</strong> on an 8 GB card with <code>--moe-cache-mib</code>, while our RTX 4060 peaks at 40.5. Part of the gap is method (they use llama-bench with greedy decoding; we use llama-server with MTP drafting and a chat template), and part is the machine: our weights are <strong>32.77 GiB and the system has 31.7 GiB of RAM</strong>, so the experts that don&#39;t fit in the 4 GB cache are served from the page cache and, past that, from the SSD. On an 8 GB card inside a 64 GB machine, expect numbers closer to Unsloth&#39;s.</p>
+<h2 id="running-it-in-jynuu">Running it in Jynuu</h2>
+<p>Jynuu&#39;s catalogue carries <code>qwen4-35b-a3b</code> as its reference model: architecture <code>qwen4exp</code>, Unsloth&#39;s <code>UD-Q4_K_M</code> build in two shards (<code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code>, 23,664,328,800 bytes, and <code>-00002-of-00002.gguf</code>, 11,520,258,240 bytes — the second shard is the engram), reasoning efforts <code>off</code>/<code>low</code>/<code>high</code>/<code>xhigh</code>, and both the <code>reasoning_effort</code> and <code>enable_thinking</code> switches. The app starts and supervises <code>llama-server</code>, plans the execution against the hardware it finds, and defaults to a 32,768-token context.</p>
+<p>The benchmark file also documents, in the open, <strong>what the app does not do yet</strong> — six things, each measured:</p>
+<ol>
+<li><strong>It cannot request above 256k.</strong> <code>MAX_CONTEXT = 262_144</code> clamps every request, though the model reports 1M. 500k and 1M silently become 256k.</li>
+<li><strong>It never sends <code>-ctk</code>/<code>-ctv</code>.</strong> KV quantisation is not selectable, so every q8_0/q4_0 win above is unreachable through the app.</li>
+<li><strong>Its KV constant is 2.4× too high.</strong> <code>KV_BYTES_PER_TOKEN = 49_152</code> is a dense-model figure; this model costs 20,480, so <code>fit_context</code> narrows contexts far more than the machine requires.</li>
+<li><strong>It has no RAM fallback.</strong> The planner checks the dense part against VRAM but not the chosen KV, so a 200k request can produce a plan that over-commits the card and the engine never finishes loading.</li>
+<li><strong>It always prefers the card.</strong> <code>plan()</code> returns a GPU plan whenever one exists, but above ~300k the CPU-only plan is 3–10× faster. It needs a floor on the expert cache: below it, no offload at all.</li>
+<li><strong>Its CPU-only plan disables drafting.</strong> <code>ExecutionPlan::cpu_only</code> sets <code>draft_mtp: false</code>, measured to cost 13% at 4k and 6% at 100k. The head is in the file either way.</li>
+</ol>
+<p>Those six items are the next round of work, and they are the reason we measured this model in the first place. If you want the app, it is a <a href="../index.html#download">27.5 MB download</a> and the <a href="../docs/index.html">documentation</a> covers installation, hardware and the model catalogue.</p>
+<h2 id="when-to-use-it-and-when-not-to">When to use it — and when not to</h2>
+<table>
+<thead>
+<tr>
+<th>If you need…</th>
+<th>Pick</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Long-horizon agentic work: tool loops, multi-file edits, long documents, 1M context</td>
+<td><strong>Qwen4-35B-A3B</strong> on a 24 GB card or better</td>
+</tr>
+<tr>
+<td>High-difficulty academic reasoning, factual recall, GPQA-style questions</td>
+<td><strong>Qwen3.8-27B</strong> (dense, ~16 GB quantised)</td>
+</tr>
+<tr>
+<td>The highest benchmark scores and you have 64 GB+</td>
+<td><strong>Qwen3.8-Flash-Next</strong> (~125B), if you can host it</td>
+</tr>
+<tr>
+<td>Something that runs on 12–16 GB</td>
+<td>A 3-bit quant of this model, or a smaller model entirely</td>
+</tr>
+<tr>
+<td>Low-latency chat with short answers</td>
+<td>Non-thinking mode (<code>reasoning_effort=off</code>, temp 0.7, top_p 0.80, presence_penalty 1.5), or a dense model</td>
+</tr>
+<tr>
+<td>Speed at 500k–1M on an 8 GB card</td>
+<td><strong>CPU only</strong>, q4_0 KV — faster than the GPU by 4.6–10×</td>
+</tr>
+</tbody></table>
+<p>And the practical settings Qwen recommends, in case you are wiring it into your own client: thinking mode <code>temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0</code>; non-thinking <code>temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5</code>. For agentic tasks Qwen suggests allocating up to <strong>262,144 tokens for reasoning and 131,072 for the final answer</strong>, and warns that lowering reasoning effort in multi-turn agentic work does not always reduce total time: less analysis per turn can mean more failed turns and retries.</p>
+<h2 id="frequently-asked-questions">Frequently asked questions</h2>
+<h3 id="how-many-parameters-does-qwen4-35b-a3b-actually-have">How many parameters does Qwen4 35B A3B actually have?</h3>
+<p>The backbone has 35B parameters, of which about 3B are active per token. The released checkpoint also contains a 20B-parameter n-gram embedding table and a 2B multi-token-prediction draft head, so the full download is closer to 57B parameters — which is why memory planning has to be done at the 56–57B level even though compute is 3B-class.</p>
+<h3 id="how-much-vram-or-ram-do-i-need-to-run-qwen4-35b-a3b-locally">How much VRAM or RAM do I need to run Qwen4 35B A3B locally?</h3>
+<p>With a 4-bit quant and the 11.5 GB engram table on disk, the resident weights are 20.5 GB (<code>UD-IQ4_XS</code>) to 24.7 GB (<code>UD-Q4_K_XL</code>). A 24 GB card runs <code>UD-IQ4_XS</code> with 200k tokens of context comfortably; a 16 GB card wants a 3-bit build such as <code>UD-Q3_K_XL</code>; an 8 GB card works with experts and the engram on CPU or SSD at much lower speed. Unsloth&#39;s minimum table runs from 10–11 GB (1-bit) to 41 GB (8-bit), and 12 GB devices are pointed at <code>UD-IQ2_XXS</code>.</p>
+<h3 id="is-the-1m-token-context-real-on-consumer-hardware">Is the 1M-token context real on consumer hardware?</h3>
+<p>The model supports 1,048,576 tokens natively with no YaRN, and the cache is small enough to make it possible: 20.0 GiB at f16, 10.6 GiB at q8_0, 5.62 GiB at q4_0. On our RTX 4060 8 GB, 1M tokens ran at 3.28 tok/s with the cache in RAM and 1.47 tok/s at f16; CPU-only ran at 15.0 tok/s at 1M with q4_0 KV. So it is real, but on a small card it is a CPU job, and prefill is the slow half: about 13 minutes for 31k tokens on an i5-13400.</p>
+<h3 id="does-qwen4-35b-a3b-need-yarn-or-any-context-extension">Does Qwen4 35B A3B need YaRN or any context extension?</h3>
+<p>No. The native context length is 1,048,576 tokens. The hybrid architecture — 30 Gated DeltaNet layers with fixed-size state and 10 sparse-attention layers holding a 2,048-token attention budget — is what keeps the cache at 20,480 bytes per token at f16.</p>
+<h3 id="is-qwen4-35b-a3b-better-than-qwen38-27b">Is Qwen4 35B A3B better than Qwen3.8-27B?</h3>
+<p>It is better at almost everything that involves acting over many steps: Terminal Bench 21.2 vs 5.6, DeepSWE 61.8 vs 42.2, NL2Repo 51.7 vs 42.3, APEX-Agents 59.0 vs 47.5, HealthBench Professional 47.4 vs 29.8, and it supports 1M tokens natively against 262K with YaRN. The dense Qwen3.8-27B still wins GPQA (89.2 vs 86.9), and it is simpler to run at ~16 GB quantised. Pick by workload: agentic work goes to Qwen4, hard knowledge questions go to the 27B.</p>
+<h3 id="how-do-i-run-qwen4-35b-a3b-with-llamacpp">How do I run Qwen4 35B A3B with llama.cpp?</h3>
+<p>Build mainline llama.cpp from PR #33626 or later, download an Unsloth GGUF (both shards plus the engram shard), and start <code>llama-server</code> with <code>--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU</code>, plus <code>--spec-type draft-mtp --spec-draft-n-max 2</code> for the 1.3× MTP speedup. Sampling for thinking mode is temperature 1.0, top_p 0.95, top_k 20, min_p 0.0. Ollama users can <code>ollama run qwen4:35b-a3b</code> (37 GB, requires Ollama 0.40.21 or newer).</p>
+<h3 id="is-qwen4-35b-a3b-really-open-source">Is Qwen4 35B A3B really open source?</h3>
+<p>The weights are released under Apache 2.0, which permits commercial use, and the model card lists the mainline support (llama.cpp, Ollama, MLX, Unsloth, LiteRT-LM) and serving stacks (vLLM, SGLang, TokenSpeed). Alibaba also serves it as a hosted API under the name <code>qwen4-35b-a3b</code> on Qwen Cloud, which is a separate paid service and not required to use the open weights.</p>
+<h2 id="the-verdict">The verdict</h2>
+<p>Qwen4-35B-A3B is the clearest example yet of a model whose <strong>shape</strong> matters more than its parameter count. The 3:1 linear/sparse attention layout makes a 1M context cost 20 GiB of f16 cache instead of 80 GiB, and the 20B engram table buys quality that can live on an SSD. Together they put a genuinely capable long-horizon agent model on a single 24 GB card — with a 32–36 GB download and a 1.3× MTP speedup on top.</p>
+<p>It is not an all-rounder. Static knowledge is its weakest axis (GPQA 86.9, HLE-Diamond 11.1%, AA-Omniscience accuracy 18.93%), it is verbose enough that AA&#39;s index tasks consume 279k output tokens each, and on a small card it behaves very differently from the launch numbers: our RTX 4060 goes from 40.5 tok/s at 4k to 3.28 tok/s at 1M, while the CPU holds ~15 tok/s throughout and wins past roughly 300k.</p>
+<p><strong>If you have 24 GB of VRAM and your work is long — long documents, long tool loops, long conversations — this is the model to run.</strong> If your work is short and knowledge-heavy, a dense 27B is the better fit. And if you are on 8 GB, run it, but quantise the KV cache and let the CPU take over past 200k.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B model card</a> — architecture, parameters, sampling, reasoning efforts, official benchmark notes.</li>
+<li><a href="https://unsloth.ai/docs/models/qwen4">Unsloth: Qwen4 35B A3B — How to Run Locally</a> — quant tables, engram analysis, MTP measurements, llama.cpp flags.</li>
+<li><a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF">unsloth/Qwen4-35B-A3B-GGUF</a> — the GGUF builds used here.</li>
+<li><a href="https://github.com/ggml-org/llama.cpp/pull/33626">llama.cpp PR #33626</a> — Qwen4 support in mainline llama.cpp.</li>
+<li><a href="https://ollama.com/library/qwen4">Ollama: qwen4</a> — tags, sizes and download counts.</li>
+<li><a href="https://artificialanalysis.ai/models/qwen4-35b-a3b">Artificial Analysis: Qwen4 35B A3B</a> — independent benchmarks, tokens per task, speed and cost.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md">Jynuu <code>BENCHMARKS.md</code></a> — every measurement in this post, with flags and raw runs.</li>
+<li><a href="https://github.com/GGUFloader/jynuu">Jynuu on GitHub</a> — the 27.5 MB local AI app used for these runs.</li>
+</ul>
+<p>Related on this site: <a href="why-one-27.5mb-app.html">Why we built Jynuu — a model runner and a coworker in one 27.5 MB app</a>, <a href="../docs/index.html">the documentation</a> and <a href="../index.html#download">the download page</a>.</p>
+
+        <p class="post-tags"><span>#qwen4</span><span>#qwen4-35b-a3b</span><span>#local-ai</span><span>#moe</span><span>#long-context</span><span>#benchmarks</span><span>#llama.cpp</span></p>
+    </article>
+    <p class="post-back"><a href="index.html">← All posts</a></p>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="index.html">Blog</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

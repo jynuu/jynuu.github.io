@@ -51,6 +51,15 @@
 .post { padding: 36px 44px 42px; }
 .post h1 { margin: 0 0 10px; }
 .post .doc-meta { margin: 0 0 26px; }
+.post-hero { margin: 0 0 28px; }
+.post-hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
 .post-tags { margin: 26px 0 0; }
 .post-back { margin: 20px 0 0; }
 .post-back a { font-weight: 600; text-decoration: none; color: var(--accent-dim); }

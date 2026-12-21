@@ -30,6 +30,7 @@ Key facts:
 
 ## Blog
 
+- [Qwen4 35B A3B deep dive: architecture, memory math, benchmarks and RTX 4060 numbers](https://jynuu.github.io/blog/qwen4-35b-a3b-deep-dive.html): Qwen4 35B A3B is a 35B-parameter MoE with 3B active, a native 1M-token context and a ~57B checkpoint. Architecture, memory math, benchmarks and what it really runs at on an 8 GB card.
 - [Why we built Jynuu — a model runner and a coworker in one 27.5 MB app](https://jynuu.github.io/blog/why-one-27.5mb-app.html): Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it.
 
 ## Optional
