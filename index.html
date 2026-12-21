@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Jynuu — a model runner and a coworker in one 27.5 MB app</title>
+  <title>Jynuu — Ollama + a coworker in one 27.5 MB local app</title>
   <meta name="description" content="Most local AI means two big installs: a model runner like Ollama and a coworker app. Jynuu puts both in one 27.5 MB native app that runs Qwen4 35B A3B on your own machine, edits files in a sandboxed workspace, runs commands behind approval, and builds real documents." />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <meta name="author" content="Hussain Nazary" />
@@ -18,14 +18,14 @@
   <meta property="og:title" content="Jynuu — Ollama + a coworker in one 27.5 MB app" />
   <meta property="og:description" content="A model runner and a coworker agent in one 27.5 MB native app. Runs Qwen4 35B A3B on your own machine, works in one folder, builds real Word, Excel and PowerPoint files." />
   <meta property="og:url" content="https://jynuu.github.io/" />
-  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="800" />
-  <meta property="og:image:alt" content="The Jynuu window showing a chat, live steps and an answer" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Jynuu — Ollama + a coworker in one 27.5 MB app" />
   <meta name="twitter:description" content="A model runner and a coworker agent in one 27.5 MB native app. Runs Qwen4 35B A3B locally and builds real documents." />
-  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
 
   <link rel="stylesheet" href="styles.css" />
 
@@ -64,12 +64,14 @@
         "applicationSubCategory": "AI assistant",
         "operatingSystem": "Windows 10 or later (x64), Linux (x64)",
         "softwareVersion": "0.1.0",
+        "datePublished": "2026-12-21",
+        "dateModified": "2026-12-21",
         "fileSize": "27.5MB",
         "downloadUrl": "https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe",
         "installUrl": "https://jynuu.github.io/#download",
         "releaseNotes": "https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu",
         "screenshot": "https://jynuu.github.io/assets/window.png",
-        "image": "https://jynuu.github.io/assets/window.png",
+        "image": "https://jynuu.github.io/assets/og.png",
         "license": "https://github.com/GGUFloader/jynuu/blob/main/LICENSE",
         "isAccessibleForFree": true,
         "softwareRequirements": "About 33 GB of free disk space for the Qwen4 35B A3B model; no Python or Electron required.",
@@ -201,7 +203,10 @@
         </div>
 
         <figure class="shot">
-          <img src="assets/window.png" alt="The Jynuu window, showing a chat with a task, live steps and an answer." width="1280" height="800" />
+          <picture>
+            <source srcset="assets/window.webp" type="image/webp" />
+            <img src="assets/window.png" alt="The Jynuu window, showing a chat with a task, live steps and an answer." width="1440" height="940" fetchpriority="high" decoding="async" />
+          </picture>
         </figure>
       </div>
     </section>
@@ -210,6 +215,10 @@
       <div class="wrap">
         <p class="eyebrow">Why we built Jynuu</p>
         <h2>Two big apps for one job. We made it one.</h2>
+        <div class="answer">
+          <p class="answer-tag">What is Jynuu?</p>
+          <p>Jynuu is a <strong>free, open-source (MIT) local-first desktop AI agent</strong> for Windows and Linux. It combines a <strong>model runner</strong> (<code>llama-server</code>, like Ollama) and a <strong>coworker agent</strong> in one <strong>27.5 MB</strong> installer, and runs <strong>Qwen4 35B A3B</strong> on your own machine.</p>
+        </div>
         <p class="lead narrow">
           To get AI working on your own machine today, you usually install
           <strong>two things</strong>: a model runner such as <strong>Ollama</strong>,
@@ -318,6 +327,12 @@
             <p>Everything is <strong>Rust</strong>: the server, the interface, the agent and the document writers. You install <strong>no interpreter or package set</strong>.</p>
           </article>
         </div>
+        <p class="more">
+          Go deeper: <a href="docs/architecture.html">Architecture</a> ·
+          <a href="docs/agent.html">How the agent works</a> ·
+          <a href="docs/benchmarks.html">Benchmarks</a> ·
+          <a href="docs/index.html">All documentation</a>
+        </p>
       </div>
     </section>
 
@@ -407,7 +422,23 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
     <section class="faq" id="faq">
       <div class="wrap">
         <h2>Questions, answered</h2>
-        <div class="faq-list">
+        <div class="faq-layout">
+          <aside class="facts">
+            <h3>Jynuu at a glance</h3>
+            <table>
+              <tbody>
+                <tr><th scope="row">What it is</th><td>Local-first desktop AI agent: model runner + coworker</td></tr>
+                <tr><th scope="row">Installer size</th><td><strong>27.5 MB</strong> Windows x64 · 14.5 MB .deb / .rpm · 91.9 MB AppImage</td></tr>
+                <tr><th scope="row">Bundled runtime</th><td><code>llama-server</code> (llama.cpp, CPU build)</td></tr>
+                <tr><th scope="row">Model</th><td>Qwen4 35B A3B, about 33 GB</td></tr>
+                <tr><th scope="row">Platforms</th><td>Windows 10+ x64 · Linux x64</td></tr>
+                <tr><th scope="row">Dependencies</th><td>None — no Python, no Electron, no Ollama</td></tr>
+                <tr><th scope="row">License</th><td>MIT — free and open source</td></tr>
+                <tr><th scope="row">Source code</th><td><a href="https://github.com/GGUFloader/jynuu">github.com/GGUFloader/jynuu</a></td></tr>
+              </tbody>
+            </table>
+          </aside>
+          <div class="faq-list">
           <details class="faq-item" open>
             <summary><h3>How big is Jynuu?</h3></summary>
             <p>The Windows installer is <strong>27.5 MB</strong> and includes the app, the interface and the CPU <code>llama-server</code> runtime. The Linux .deb and .rpm packages are 14.5 MB and the AppImage is 91.9 MB. The only large download is the model itself: Qwen4 35B A3B, <strong>about 33 GB</strong>.</p>
@@ -436,6 +467,7 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
             <summary><h3>Does my data leave my computer?</h3></summary>
             <p><strong>No.</strong> The model runs locally on your machine and the agent works only inside the folder you choose. Files and prompts stay on your computer, and shell commands and deletions ask for approval first.</p>
           </details>
+          </div>
         </div>
       </div>
     </section>

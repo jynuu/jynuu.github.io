@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Long-context benchmarks — Jynuu documentation</title>
-  <meta name="description" content="Jynuu documentation: Long-context benchmarks" />
+  <meta name="description" content="How to run the Jynuu long-context benchmarks: workloads, metrics and how the results are recorded." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#021c62" />
   <link rel="canonical" href="https://jynuu.github.io/docs/benchmarks-long-context.html" />
@@ -14,15 +14,17 @@
   <meta property="og:site_name" content="Jynuu" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="Long-context benchmarks — Jynuu documentation" />
-  <meta property="og:description" content="Jynuu documentation: Long-context benchmarks" />
+  <meta property="og:description" content="How to run the Jynuu long-context benchmarks: workloads, metrics and how the results are recorded." />
   <meta property="og:url" content="https://jynuu.github.io/docs/benchmarks-long-context.html" />
-  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="800" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta property="article:modified_time" content="2026-12-21" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Long-context benchmarks — Jynuu documentation" />
-  <meta name="twitter:description" content="Jynuu documentation: Long-context benchmarks" />
-  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta name="twitter:description" content="How to run the Jynuu long-context benchmarks: workloads, metrics and how the results are recorded." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
   <script type="application/ld+json">
@@ -34,7 +36,7 @@
       "@id": "https://jynuu.github.io/docs/benchmarks-long-context.html#article",
       "headline": "Long-context benchmarks — Jynuu documentation",
       "name": "Long-context benchmarks",
-      "description": "Jynuu documentation: Long-context benchmarks",
+      "description": "How to run the Jynuu long-context benchmarks: workloads, metrics and how the results are recorded.",
       "url": "https://jynuu.github.io/docs/benchmarks-long-context.html",
       "mainEntityOfPage": "https://jynuu.github.io/docs/benchmarks-long-context.html",
       "inLanguage": "en",
@@ -140,8 +142,10 @@
       </ul>
     </aside>
     <main class="docs-main" id="main">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">Long-context benchmarks</span></nav>
       <article class="doc">
 <h1 id="long-context-moe-inference-speed-benchmark">Long-context MoE inference speed benchmark</h1>
+        <p class="doc-meta">Jynuu 0.1.0 documentation · Updated 21 December 2026</p>
 <p>CPU-only vs GPU+CPU inference speed on one MoE model
 (Qwen4 35B A3B, UD-Q4_K_M, two shards, 32.77 GiB), contexts 8K–500K,
 128 generated tokens per run. Harness: <code>scripts/long-context-bench.ps1</code>.

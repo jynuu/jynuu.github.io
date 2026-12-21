@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The UI — Jynuu documentation</title>
-  <meta name="description" content="Jynuu documentation: The UI" />
+  <meta name="description" content="The Jynuu Leptos app: components, window layout, design tokens, responsive behaviour, assets, building and testing the interface." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#021c62" />
   <link rel="canonical" href="https://jynuu.github.io/docs/ui.html" />
@@ -14,15 +14,17 @@
   <meta property="og:site_name" content="Jynuu" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="The UI — Jynuu documentation" />
-  <meta property="og:description" content="Jynuu documentation: The UI" />
+  <meta property="og:description" content="The Jynuu Leptos app: components, window layout, design tokens, responsive behaviour, assets, building and testing the interface." />
   <meta property="og:url" content="https://jynuu.github.io/docs/ui.html" />
-  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="800" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta property="article:modified_time" content="2026-12-21" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="The UI — Jynuu documentation" />
-  <meta name="twitter:description" content="Jynuu documentation: The UI" />
-  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta name="twitter:description" content="The Jynuu Leptos app: components, window layout, design tokens, responsive behaviour, assets, building and testing the interface." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
   <script type="application/ld+json">
@@ -34,7 +36,7 @@
       "@id": "https://jynuu.github.io/docs/ui.html#article",
       "headline": "The UI — Jynuu documentation",
       "name": "The UI",
-      "description": "Jynuu documentation: The UI",
+      "description": "The Jynuu Leptos app: components, window layout, design tokens, responsive behaviour, assets, building and testing the interface.",
       "url": "https://jynuu.github.io/docs/ui.html",
       "mainEntityOfPage": "https://jynuu.github.io/docs/ui.html",
       "inLanguage": "en",
@@ -140,13 +142,15 @@
       </ul>
     </aside>
     <main class="docs-main" id="main">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">The UI</span></nav>
       <article class="doc">
 <h1 id="the-ui">The UI</h1>
+        <p class="doc-meta">Jynuu 0.1.0 documentation · Updated 21 December 2026</p>
 <p>The window is a Leptos client-side app compiled to WebAssembly by <code>trunk</code> and
 served by the same axum server as the API. There is no JavaScript framework and
 no separate frontend build chain: <code>ui/</code> is its own Cargo workspace (<code>jynuu-ui</code>)
 so its wasm target and release profile do not disturb the server workspace.</p>
-<p><img src="images/window.png" alt="The Jynuu window"></p>
+<p><img src="images/window.webp" alt="The Jynuu window" width="1440" height="940" loading="lazy" decoding="async"></p>
 <h2 id="stack-and-files">Stack and files</h2>
 <table>
 <thead>

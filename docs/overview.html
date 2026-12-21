@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Overview — Jynuu documentation</title>
-  <meta name="description" content="Jynuu documentation: Overview" />
+  <meta name="description" content="What Jynuu is, what it needs and how to get started: a local-first desktop AI agent that puts a model runner and a coworker in one 27.5 MB app." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#021c62" />
   <link rel="canonical" href="https://jynuu.github.io/docs/overview.html" />
@@ -14,15 +14,17 @@
   <meta property="og:site_name" content="Jynuu" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="Overview — Jynuu documentation" />
-  <meta property="og:description" content="Jynuu documentation: Overview" />
+  <meta property="og:description" content="What Jynuu is, what it needs and how to get started: a local-first desktop AI agent that puts a model runner and a coworker in one 27.5 MB app." />
   <meta property="og:url" content="https://jynuu.github.io/docs/overview.html" />
-  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="800" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta property="article:modified_time" content="2026-12-21" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Overview — Jynuu documentation" />
-  <meta name="twitter:description" content="Jynuu documentation: Overview" />
-  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta name="twitter:description" content="What Jynuu is, what it needs and how to get started: a local-first desktop AI agent that puts a model runner and a coworker in one 27.5 MB app." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
   <script type="application/ld+json">
@@ -34,7 +36,7 @@
       "@id": "https://jynuu.github.io/docs/overview.html#article",
       "headline": "Overview — Jynuu documentation",
       "name": "Overview",
-      "description": "Jynuu documentation: Overview",
+      "description": "What Jynuu is, what it needs and how to get started: a local-first desktop AI agent that puts a model runner and a coworker in one 27.5 MB app.",
       "url": "https://jynuu.github.io/docs/overview.html",
       "mainEntityOfPage": "https://jynuu.github.io/docs/overview.html",
       "inLanguage": "en",
@@ -140,9 +142,11 @@
       </ul>
     </aside>
     <main class="docs-main" id="main">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">Overview</span></nav>
       <article class="doc">
 <h1 id="jynuu">Jynuu</h1>
-<img src="../assets/jynuu-logo.png" alt="Jynuu" width="420" /><p>A local-first desktop agent, built for exactly one model: <strong>Qwen4 35B A3B</strong>
+        <p class="doc-meta">Jynuu 0.1.0 documentation · Updated 21 December 2026</p>
+<img src="../assets/jynuu-logo.png" alt="Jynuu" width="420" / loading="lazy" decoding="async"><p>A local-first desktop agent, built for exactly one model: <strong>Qwen4 35B A3B</strong>
 (<code>UD-Q4_K_M</code>, two shards). It works inside one folder you choose: it reads and
 edits files in a sandboxed workspace, runs commands behind approval, builds
 <code>.pptx</code>, <code>.docx</code> and <code>.xlsx</code> documents, and streams every step it took beside
@@ -150,7 +154,7 @@ the answer.</p>
 <p>This repository is the whole app: a Rust workspace, a Leptos UI, a Tauri shell
 and the agent that drives them. There is no second implementation and no Python
 in the build.</p>
-<p><img src="images/window.png" alt="The Jynuu window"></p>
+<p><img src="images/window.webp" alt="The Jynuu window" width="1440" height="940" loading="lazy" decoding="async"></p>
 <h2 id="what-it-is">What it is</h2>
 <ul>
 <li><strong>One binary serves everything.</strong> The backend is an axum server

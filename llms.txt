@@ -1,0 +1,34 @@
+# Jynuu
+
+> Jynuu is a local-first desktop AI agent that combines a model runner (llama-server, like Ollama) and a coworker agent in one 27.5 MB native Rust app for Windows and Linux. It runs Qwen4 35B A3B on your own machine, works inside one folder you choose, and builds real .docx, .xlsx and .pptx documents.
+
+Key facts:
+- Installer: 27.5 MB Windows x64, bundles the CPU llama-server runtime; 14.5 MB .deb and .rpm; 91.9 MB AppImage
+- Model: Qwen4 35B A3B, about 33 GB, downloaded on first launch or loaded from a GGUF
+- No Python, no Electron, no Ollama required
+- Free and open source under the MIT license
+- Source code: https://github.com/GGUFloader/jynuu
+- Releases: https://github.com/GGUFloader/jynuu/releases
+
+## Docs
+
+- [Docs home](https://jynuu.github.io/docs/index.html): Jynuu documentation index: architecture, the agent, the UI, the wire protocol, development, benchmarks and security — everything needed to understand and work on Jynuu.
+- [Overview](https://jynuu.github.io/docs/overview.html): What Jynuu is, what it needs and how to get started: a local-first desktop AI agent that puts a model runner and a coworker in one 27.5 MB app.
+- [Development](https://jynuu.github.io/docs/development.html): Requirements, quick start, checks, benchmark binaries, scripts and the state files a Jynuu development session keeps.
+- [Architecture](https://jynuu.github.io/docs/architecture.html): How Jynuu fits together: the Rust workspace, the axum server, the Leptos UI, the Tauri shell, state layout, the HTTP API and environment variables.
+- [The agent](https://jynuu.github.io/docs/agent.html): How a Jynuu turn runs: the tool loop, planned path, presets, tool registry, verification, context, loop guard, rollback, durable tasks and workspace memory.
+- [The UI](https://jynuu.github.io/docs/ui.html): The Jynuu Leptos app: components, window layout, design tokens, responsive behaviour, assets, building and testing the interface.
+- [Protocol](https://jynuu.github.io/docs/protocol.html): The Jynuu wire contract: ClientEvent and ServerEvent, plan and step types, and the HTTP routes exposed by the server.
+- [Benchmarks](https://jynuu.github.io/docs/benchmarks.html): Measured context and throughput numbers for Jynuu on the reference machine: GPU and CPU context, KV depth and long-context runs.
+- [Long-context benchmarks](https://jynuu.github.io/docs/benchmarks-long-context.html): How to run the Jynuu long-context benchmarks: workloads, metrics and how the results are recorded.
+- [Long-context configuration](https://jynuu.github.io/docs/benchmarks-long-context-config.html): Configuration reference for the Jynuu long-context benchmark: settings, knobs and what each one changes.
+- [Benchmarks directory](https://jynuu.github.io/docs/benchmarks-directory.html): Index of Jynuu benchmark cases and the method used to measure them.
+- [AGENTS.md guide](https://jynuu.github.io/docs/agents.html): The map for an agent working in the Jynuu repository: context budget caps, routing by task and the rules that are tested.
+- [Security](https://jynuu.github.io/docs/security.html): How to report a vulnerability in Jynuu and what the project covers.
+- [Code of conduct](https://jynuu.github.io/docs/code-of-conduct.html): The Jynuu code of conduct: expectations for everyone who takes part in the project.
+- [Release 0.1.0 CPU](https://jynuu.github.io/docs/release-v0.1.0-cpu.html): Jynuu 0.1.0 CPU release notes: download links, SHA-256 checksums, install steps and what is in the first release.
+
+## Optional
+
+- [Home page](https://jynuu.github.io/): what Jynuu is, downloads and FAQ
+- [GitHub repository](https://github.com/GGUFloader/jynuu): source code and issues

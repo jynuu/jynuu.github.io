@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Long-context configuration — Jynuu documentation</title>
-  <meta name="description" content="Jynuu documentation: Long-context configuration" />
+  <meta name="description" content="Configuration reference for the Jynuu long-context benchmark: settings, knobs and what each one changes." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#021c62" />
   <link rel="canonical" href="https://jynuu.github.io/docs/benchmarks-long-context-config.html" />
@@ -14,15 +14,17 @@
   <meta property="og:site_name" content="Jynuu" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="Long-context configuration — Jynuu documentation" />
-  <meta property="og:description" content="Jynuu documentation: Long-context configuration" />
+  <meta property="og:description" content="Configuration reference for the Jynuu long-context benchmark: settings, knobs and what each one changes." />
   <meta property="og:url" content="https://jynuu.github.io/docs/benchmarks-long-context-config.html" />
-  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
-  <meta property="og:image:width" content="1280" />
-  <meta property="og:image:height" content="800" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta property="article:modified_time" content="2026-12-21" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Long-context configuration — Jynuu documentation" />
-  <meta name="twitter:description" content="Jynuu documentation: Long-context configuration" />
-  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta name="twitter:description" content="Configuration reference for the Jynuu long-context benchmark: settings, knobs and what each one changes." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
   <script type="application/ld+json">
@@ -34,7 +36,7 @@
       "@id": "https://jynuu.github.io/docs/benchmarks-long-context-config.html#article",
       "headline": "Long-context configuration — Jynuu documentation",
       "name": "Long-context configuration",
-      "description": "Jynuu documentation: Long-context configuration",
+      "description": "Configuration reference for the Jynuu long-context benchmark: settings, knobs and what each one changes.",
       "url": "https://jynuu.github.io/docs/benchmarks-long-context-config.html",
       "mainEntityOfPage": "https://jynuu.github.io/docs/benchmarks-long-context-config.html",
       "inLanguage": "en",
@@ -140,8 +142,10 @@
       </ul>
     </aside>
     <main class="docs-main" id="main">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">Long-context configuration</span></nav>
       <article class="doc">
 <h1 id="configuration-exact-cpugpu-split-used-in-every-gpucpu-run">Configuration: exact CPU/GPU split used in every GPU+CPU run</h1>
+        <p class="doc-meta">Jynuu 0.1.0 documentation · Updated 21 December 2026</p>
 <blockquote>
 <p><strong>Two profiles exist.</strong> The sections below describe the <strong>legacy</strong> profile
 (<code>-Profile legacy</code>): a fixed <code>-ngl 8</code> layer split with llama.cpp defaults
