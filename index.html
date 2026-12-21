@@ -5,8 +5,158 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Jynuu — a model runner and a coworker in one 27.5 MB app</title>
   <meta name="description" content="Most local AI means two big installs: a model runner like Ollama and a coworker app. Jynuu puts both in one 27.5 MB native app that runs Qwen4 35B A3B on your own machine, edits files in a sandboxed workspace, runs commands behind approval, and builds real documents." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="author" content="Hussain Nazary" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/" />
   <link rel="icon" href="assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="assets/jynuu-icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Jynuu — Ollama + a coworker in one 27.5 MB app" />
+  <meta property="og:description" content="A model runner and a coworker agent in one 27.5 MB native app. Runs Qwen4 35B A3B on your own machine, works in one folder, builds real Word, Excel and PowerPoint files." />
+  <meta property="og:url" content="https://jynuu.github.io/" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/window.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="The Jynuu window showing a chat, live steps and an answer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Jynuu — Ollama + a coworker in one 27.5 MB app" />
+  <meta name="twitter:description" content="A model runner and a coworker agent in one 27.5 MB native app. Runs Qwen4 35B A3B locally and builds real documents." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/window.png" />
+
   <link rel="stylesheet" href="styles.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://jynuu.github.io/#organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        },
+        "founder": { "@type": "Person", "name": "Hussain Nazary" },
+        "sameAs": ["https://github.com/GGUFloader/jynuu"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://jynuu.github.io/#website",
+        "url": "https://jynuu.github.io/",
+        "name": "Jynuu",
+        "description": "Jynuu is a local-first desktop agent that puts a model runner and a coworker agent in one 27.5 MB native app.",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://jynuu.github.io/#organization" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://jynuu.github.io/#app",
+        "name": "Jynuu",
+        "alternateName": "Jynuu CPU",
+        "description": "Jynuu is a local-first desktop AI agent that puts a model runner (llama-server) and a coworker agent in one 27.5 MB native Rust app. It runs Qwen4 35B A3B on your own machine, reads and edits files in a sandboxed workspace, runs shell commands behind approval, and writes .docx, .xlsx and .pptx documents.",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "AI assistant",
+        "operatingSystem": "Windows 10 or later (x64), Linux (x64)",
+        "softwareVersion": "0.1.0",
+        "fileSize": "27.5MB",
+        "downloadUrl": "https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe",
+        "installUrl": "https://jynuu.github.io/#download",
+        "releaseNotes": "https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu",
+        "screenshot": "https://jynuu.github.io/assets/window.png",
+        "image": "https://jynuu.github.io/assets/window.png",
+        "license": "https://github.com/GGUFloader/jynuu/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "softwareRequirements": "About 33 GB of free disk space for the Qwen4 35B A3B model; no Python or Electron required.",
+        "featureList": [
+          "Model runner and coworker agent in one 27.5 MB app",
+          "Runs Qwen4 35B A3B locally on stock llama.cpp",
+          "Works inside one chosen folder with path checks and approvals",
+          "Builds real .docx, .xlsx and .pptx documents",
+          "Streams every step and thought beside the answer",
+          "Verifies results by probing the workspace before finishing",
+          "Written in Rust with no Python or Electron",
+          "Free and open source under the MIT license"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock"
+        },
+        "publisher": { "@id": "https://jynuu.github.io/#organization" },
+        "sameAs": ["https://github.com/GGUFloader/jynuu"]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://jynuu.github.io/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How big is Jynuu?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Windows installer is 27.5 MB and includes the app, the interface and the CPU llama-server runtime. The Linux .deb and .rpm packages are 14.5 MB and the AppImage is 91.9 MB. The only large download is the model itself: Qwen4 35B A3B, about 33 GB."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Jynuu replace Ollama and a coworker app?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Jynuu is a model runner and a coworker agent in one native app. It starts and manages its own llama-server process, and it works inside one folder — reading and editing files, running commands behind approval, and building Word, Excel and PowerPoint documents. You do not need Ollama, Python or Electron installed."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which operating systems does Jynuu run on?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Jynuu runs on Windows x64 with a 27.5 MB installer and on Linux x64 with .deb, .rpm and AppImage packages."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Jynuu need Python or Node?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The server, the interface, the agent and the document writers are all Rust. There is no interpreter or package set to install."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which model does Jynuu use?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Jynuu runs one model at a time from its catalogue. The shipped model is Qwen4 35B A3B, about 33 GB, downloaded on first launch or loaded from a GGUF in the models folder beside the executable."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Jynuu free and open source?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Jynuu is free and open source under the MIT license, and the source code is at github.com/GGUFloader/jynuu."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does my data leave my computer?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The model runs locally on your machine and the agent works only inside the folder you choose. Files and prompts stay on your computer, and shell commands and deletions ask for approval first."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -254,6 +404,41 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
         </p>
       </div>
     </section>
+    <section class="faq" id="faq">
+      <div class="wrap">
+        <h2>Questions, answered</h2>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary><h3>How big is Jynuu?</h3></summary>
+            <p>The Windows installer is <strong>27.5 MB</strong> and includes the app, the interface and the CPU <code>llama-server</code> runtime. The Linux .deb and .rpm packages are 14.5 MB and the AppImage is 91.9 MB. The only large download is the model itself: Qwen4 35B A3B, <strong>about 33 GB</strong>.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Does Jynuu replace Ollama and a coworker app?</h3></summary>
+            <p><strong>Yes.</strong> Jynuu is a model runner and a coworker agent in one native app. It starts and manages its own <code>llama-server</code> process, and it works inside one folder — reading and editing files, running commands behind approval, and building Word, Excel and PowerPoint documents. You do not need Ollama, Python or Electron installed.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Which operating systems does Jynuu run on?</h3></summary>
+            <p>Jynuu runs on <strong>Windows x64</strong> with a 27.5 MB installer and on <strong>Linux x64</strong> with .deb, .rpm and AppImage packages.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Does Jynuu need Python or Node?</h3></summary>
+            <p><strong>No.</strong> The server, the interface, the agent and the document writers are all Rust. There is no interpreter or package set to install.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Which model does Jynuu use?</h3></summary>
+            <p>Jynuu runs one model at a time from its catalogue. The shipped model is <strong>Qwen4 35B A3B</strong>, about 33 GB, downloaded on first launch or loaded from a GGUF in the <code>models</code> folder beside the executable.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Is Jynuu free and open source?</h3></summary>
+            <p><strong>Yes.</strong> Jynuu is free and open source under the MIT license, and the source code is at <a href="https://github.com/GGUFloader/jynuu">github.com/GGUFloader/jynuu</a>.</p>
+          </details>
+          <details class="faq-item">
+            <summary><h3>Does my data leave my computer?</h3></summary>
+            <p><strong>No.</strong> The model runs locally on your machine and the agent works only inside the folder you choose. Files and prompts stay on your computer, and shell commands and deletions ask for approval first.</p>
+          </details>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -266,6 +451,7 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
         <a href="https://github.com/GGUFloader/jynuu">Source code</a>
         <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
         <a href="docs/index.html">Docs</a>
+        <a href="#faq">FAQ</a>
         <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
         <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
       </nav>
