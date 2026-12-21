@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files — Jynuu blog</title>
+  <meta name="description" content="Jynuu is a 27.5 MB local-first desktop agent written in Rust: one axum server, one llama-server child, a model-led tool loop with four gates and acceptance probes, and its own OOXML and PDF writers. A technical deep dive into what is inside — and what it does not do yet." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="../assets/jynuu-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files — Jynuu blog" />
+  <meta property="og:description" content="Jynuu is a 27.5 MB local-first desktop agent written in Rust: one axum server, one llama-server child, a model-led tool loop with four gates and acceptance probes, and its own OOXML and PDF writers. A technical deep dive into what is inside — and what it does not do yet." />
+  <meta property="og:url" content="https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html" />
+  <meta property="og:image" content="https://jynuu.github.io/blog/images/jynuu-hero.png" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="760" />
+  <meta property="og:image:alt" content="Inside Jynuu — a model runner and a coworker agent in one 27.5 MB native app" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files — Jynuu blog" />
+  <meta name="twitter:description" content="Jynuu is a 27.5 MB local-first desktop agent written in Rust: one axum server, one llama-server child, a model-led tool loop with four gates and acceptance probes, and its own OOXML and PDF writers. A technical deep dive into what is inside — and what it does not do yet." />
+  <meta name="twitter:image" content="https://jynuu.github.io/blog/images/jynuu-hero.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../docs/docs.css" />
+  <link rel="stylesheet" href="blog.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html#post",
+      "headline": "Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files",
+      "description": "Jynuu is a 27.5 MB local-first desktop agent written in Rust: one axum server, one llama-server child, a model-led tool loop with four gates and acceptance probes, and its own OOXML and PDF writers. A technical deep dive into what is inside — and what it does not do yet.",
+      "url": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html",
+      "mainEntityOfPage": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html",
+      "datePublished": "2026-12-21",
+      "dateModified": "2026-12-21",
+      "wordCount": 9287,
+      "articleSection": "Product deep dive",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Hussain Nazary"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        }
+      },
+      "image": "https://jynuu.github.io/blog/images/jynuu-hero.png",
+      "keywords": "jynuu, rust, local-ai, agents, architecture, leptos, tauri, ooxml",
+      "isPartOf": {
+        "@type": "Blog",
+        "@id": "https://jynuu.github.io/blog/index.html#blog",
+        "name": "Jynuu blog",
+        "url": "https://jynuu.github.io/blog/index.html"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Jynuu",
+          "item": "https://jynuu.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://jynuu.github.io/blog/index.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files",
+          "item": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Jynuu really 27.5 MB, and what is inside the installer?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The Windows CPU installer is 28,862,341 bytes, which is 27.5 MiB (28.9 MB in decimal units). It contains the compiled app, the Leptos interface, and the complete CPU llama-server runtime under bin-cpu\\ . The Linux .deb and .rpm are 13.9 MiB (14.5 MB) because they carry the desktop binary and UI but not the engine; the AppImage is 87.6 MiB; the Windows CUDA installer is 414.6 MiB because it bundles the CUDA 12 runtime. The model — 32.77 GiB — is never bundled."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Jynuu need Python, Node or Ollama installed?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. There is no Python interpreter, no pip package and no llama-cpp-python ; a test ( registry::tests::nothing_shipped_needs_a_python_interpreter ) fails the build if anything shipped needs Python. The interface is Rust compiled to WebAssembly, so no Node runtime is installed either — trunk is a build-time tool only. Ollama is not required: Jynuu supervises its own stock llama-server child, bundled with the Windows installers or fetched by launch.sh on Linux."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I use a different GGUF model with Jynuu?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Only through an explicit override. The catalogue ships one model — Qwen4 35B A3B UD-Q4_K_M in two shards — and the gate refuses any shard but the first and any model with a missing file. JYNUU_ALLOW_ANY_MODEL=1 bypasses the catalogue check so you can point it at another GGUF, but presets, sampling and the thinking profile are tuned for the shipped model, and multimodal models will not work because there is no --mmproj support."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "When does Jynuu ask for approval before acting?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Reads and edits inside the workspace run without a card; shell , mutating git and deletions ask first, and the card carries a diff preview of what the call would change. delete_file always asks, because a deletion has no diff to read, and it backs the file into _backups/ first so restore_file can undo it. One exception is chosen per message: full_access lets commands and deletions in this folder run unasked for that turn, is shown in red while on, and resets on a folder change. Every path is resolved against the workspace root and escapes are refused."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can Jynuu create .docx, .xlsx and .pptx files without Microsoft Office?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The jynuu-office crate writes OOXML packages and PDF directly in Rust with no third-party document library and no Office or LibreOffice install. Each package is validated the way a viewer would validate it, and the functional verification step reopens .docx , .xlsx and .pptx as their own format; PDF export is available for documents and workbooks the app wrote (decks are refused). LibreOffice is optional and used only by the separate render-check script to confirm a viewer can draw the result."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Jynuu send anything to the internet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The app runs locally and has no telemetry. It uses the network only for the model download, the engine fetch on Linux, the optional feedback modal that posts to the GGUFloader/jynuu repository, and when the agent calls the webfetch or websearch tools — which are on by default and can be switched off per workspace in Settings. Conversations, plans, runs and workspace memory are stored on your own disk."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Jynuu run on Linux and without a GPU?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes to both. Linux x64 is supported with .deb , .rpm and AppImage packages (the desktop window needs WebKitGTK; the browser UI needs no Tauri prerequisites), and launch.bat cpu / ./launch.sh cpu runs CPU and RAM only with a CPU llama-server and no GPU at all. On the reference i5-13400, CPU-only decode holds about 15 tok/s from 4k to 1M context, and it beats the 8 GB GPU past roughly 300k tokens. Note that the Windows installers do not run on Linux, and the Linux packages do not bundle llama-server ."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="docs-page blog-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a href="../docs/index.html">Docs</a>
+        <a class="active" aria-current="page" href="index.html">Blog</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="post-wrap" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files</span></nav>
+    <article class="doc post">
+        <h1>Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files</h1>
+        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 46 min read</p>
+        <figure class="post-hero"><img src="images/jynuu-hero.png" alt="Inside Jynuu — a model runner and a coworker agent in one 27.5 MB native app" width="1440" height="760" fetchpriority="high" decoding="async"></figure>
+<p>Jynuu is a <strong>local-first desktop agent</strong> built for exactly one model: <strong>Qwen4 35B A3B</strong> in Unsloth&#39;s <code>UD-Q4_K_M</code> build. It works inside one folder you choose, reads and edits files in a sandboxed workspace, runs commands behind approval, writes real <code>.pptx</code>, <code>.docx</code> and <code>.xlsx</code> files, and streams every step and thought beside the answer.</p>
+<p>The unusual part is the size. The Windows CPU installer is <strong>27.5 MB</strong> — <strong>28,862,341 bytes</strong> — and it carries the app, the interface and the CPU <code>llama-server</code> runtime. The Linux <code>.deb</code> and <code>.rpm</code> are <strong>13.9 MiB</strong> (14.5 MB decimal). Nothing in the stack is Python, Node or Electron: the backend, the agent, the document writers and the UI are all Rust, and the model runs in a stock <code>llama-server</code> child process.</p>
+<p>This post is a working deep dive into how that is put together, read from the v0.1.0 source tree and the release artifacts rather than from a feature list. It covers the architecture, the agent loop and its bounds, the context budget, the Office writers, the runtime, what the benchmark file measured on the reference machine, and the six things the app openly does not do yet.</p>
+<p>Every claim is labelled by origin:</p>
+<ul>
+<li><strong>The repository</strong> — <code>README.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/AGENT.md</code>, <code>docs/UI.md</code>, <code>docs/PROTOCOL.md</code>, <code>docs/DEVELOPMENT.md</code>, <code>AGENTS.md</code> and <code>BENCHMARKS.md</code> at v0.1.0.</li>
+<li><strong>The release artifacts</strong> — the installer files themselves, with byte counts, and <code>docs/releases/v0.1.0-cpu.md</code>.</li>
+<li><strong>Measured here</strong> — the runs in <code>BENCHMARKS.md</code> (RTX 4060 8 GB, i5-13400, 31.7 GiB RAM).</li>
+<li><strong>Our arithmetic</strong> — marked where a number is derived rather than quoted.</li>
+</ul>
+<h2 id="executive-summary">Executive summary</h2>
+<ul>
+<li><strong>Two installs in one.</strong> A model runner (like Ollama) and a coworker agent are usually two separate apps, each with its own runtime. Jynuu is one binary that does both: it starts and supervises <code>llama-server</code>, and it is the agent that reads, edits, runs commands and writes documents. The CPU installer is <strong>27.5 MiB</strong>; the Linux <code>.deb</code>/<code>.rpm</code> are <strong>13.9 MiB</strong>; the CUDA installer is <strong>414.6 MiB</strong> because it bundles the CUDA 12 runtime.</li>
+<li><strong>All Rust, and a test keeps it that way.</strong> Seven crates, a Leptos UI compiled to WebAssembly and a thin Tauri 2 shell. <code>registry::tests::nothing_shipped_needs_a_python_interpreter</code> fails the build if a tool or script needs Python; <code>run_python</code> must not come back.</li>
+<li><strong>One binary serves everything.</strong> The axum server serves the Leptos UI at <code>/</code>, about forty REST routes under <code>/api/*</code> and a JSON WebSocket at <code>/ws</code>. The Tauri window is a thin frame that starts the server and points a window at it; a browser tab runs the same UI against the same API.</li>
+<li><strong>One model, one runtime.</strong> Stock <code>llama-server</code> is a managed child spoken to over HTTP/SSE — no fork, no patch, no <code>libclang</code>. <code>ModelManager</code> holds one lock and one engine; a pid file is the recovery path if the parent dies.</li>
+<li><strong>The loop is model-led, not plan-first.</strong> A normal turn is a loop: one constrained action call picks one tool call or a finish, the result is appended as an observation, and the next call sees it. A plan is only written up front for direct questions and deterministic fan-out.</li>
+<li><strong>The environment has the last word.</strong> Every step carries an acceptance probe derived from <code>(tool, parameters)</code> — never authored by the model. Finish runs a four-level verification ladder, and the report is computed from the plan&#39;s own steps, not from the model&#39;s sentence about them.</li>
+<li><strong>46 tools, gated four ways.</strong> Seven read-only tools are always on; 39 more are on by default in a fresh workspace and switchable per folder. Every tool must pass defaults, presets, the UI&#39;s <code>active_tools</code> and approvals to reach the model.</li>
+<li><strong>Documents are written from scratch.</strong> <code>jynuu-office</code> emits OOXML and PDF with no third-party document library, validates each package the way a viewer would, and reopens <code>.docx</code>/<code>.xlsx</code>/<code>.pptx</code> as their own format to verify them.</li>
+<li><strong>It is honest about its gaps.</strong> The benchmark file lists six measured runtime limits: a 256k context clamp, no <code>-ctk</code>/<code>-ctv</code>, a KV constant 2.4× too high, no RAM fallback, a GPU preference that is wrong past ~300k, and CPU-only mode disabling MTP drafting.</li>
+<li><strong>The model is the big download.</strong> Qwen4 35B A3B is <strong>32.77 GiB</strong> (35,184,587,040 bytes) — about <strong>1,219×</strong> the CPU installer. It is downloaded on first launch or loaded from <code>models/</code> beside the executable.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Version / date</td>
+<td>0.1.0, December 2026</td>
+</tr>
+<tr>
+<td>License</td>
+<td>MIT (Copyright © 2026 Hussain Nazary)</td>
+</tr>
+<tr>
+<td>Installers</td>
+<td>Windows CPU 27.5 MiB · Windows CUDA 414.6 MiB · Linux <code>.deb</code>/<code>.rpm</code> 13.9 MiB · AppImage 87.6 MiB</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Rust 1.85+ · axum · Leptos 0.8 (WASM) · Tauri 2 · SQLite</td>
+</tr>
+<tr>
+<td>Crates</td>
+<td><code>jynuu-protocol</code>, <code>-core</code>, <code>-llm</code>, <code>-store</code>, <code>-agent</code>, <code>-office</code>, <code>-api</code> (+ <code>ui/</code>, <code>src-tauri/</code>)</td>
+</tr>
+<tr>
+<td>Runtime</td>
+<td>Stock <code>llama-server</code> child over HTTP/SSE; <code>MockEngine</code> for headless tests</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>Qwen4 35B A3B <code>UD-Q4_K_M</code>, two shards, 35,184,587,040 bytes</td>
+</tr>
+<tr>
+<td>Default context</td>
+<td>32,768 tokens (clamped at 262,144)</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>46 (7 always-on read-only + 39 on by default), gated four ways</td>
+</tr>
+<tr>
+<td>Platforms</td>
+<td>Windows 10/11 x64; Linux x64 (<code>.deb</code>, <code>.rpm</code>, AppImage); browser tab anywhere the server runs</td>
+</tr>
+</tbody></table>
+<h2 id="the-problem-two-installs-for-one-job">The problem: two installs for one job</h2>
+<p>If you want AI to do work on your own machine today, the usual setup is two applications.</p>
+<p>First a <strong>model runner</strong> — Ollama or something like it — to download weights and serve them locally. Then a separate <strong>coworker app</strong> on top to read files, run commands and produce documents. Each one ships its own runtime, its own updater and its own disk footprint, and each is large before you have pulled a model. The <a href="why-one-27.5mb-app.html">companion post</a> describes why we built Jynuu; this one is about how.</p>
+<p>The bet behind Jynuu is that the two jobs share almost everything they need: a process to own the model, an HTTP surface, a tool loop, a sandbox, a UI. So it ships as <strong>one native app</strong>:</p>
+<ul>
+<li><strong>The runner</strong> is a stock <code>llama-server</code> child process, supervised by the app — not a reimplementation of llama.cpp.</li>
+<li><strong>The agent</strong> is the same process tree: an axum server, a tool registry, a model-led loop, a workspace sandbox.</li>
+<li><strong>The interface</strong> is a Leptos app compiled to WebAssembly, served by that same server and shown in a Tauri window — or in any browser tab.</li>
+</ul>
+<p>Three decisions follow from &quot;one native app&quot; and explain most of the size:</p>
+<ol>
+<li><strong>No bundled browser engine.</strong> Tauri 2 uses the operating system&#39;s webview (WebView2 on Windows, WebKitGTK on Linux) instead of shipping a browser with the app. The trade-off is visible on Linux: building the desktop window needs Tauri&#39;s prerequisites (<code>libwebkit2gtk-4.1-dev</code>, <code>libgtk-3-dev</code>, <code>libxdo-dev</code>, <code>libayatana-appindicator3-dev</code>, <code>librsvg2-dev</code>), while the browser version needs none of them.</li>
+<li><strong>No Python.</strong> No interpreter, no <code>pip</code> package, no <code>llama-cpp-python</code>, no <code>python-docx</code>/<code>python-pptx</code>/<code>openpyxl</code> to write Office files. Every Python dependency would be a second runtime to install, version and break. The rule is enforced by a test, not a convention.</li>
+<li><strong>No Node in the shipped product.</strong> The UI is Rust compiled to WASM. <code>trunk</code> and <code>wasm-opt</code> exist at build time only; nothing JavaScript is installed or executed by the app.</li>
+</ol>
+<p>The model is the one large thing, and it stays out of the installer: 32.77 GiB of weights is not something a 27.5 MB download should try to carry.</p>
+<h2 id="what-is-in-the-275-mb">What is in the 27.5 MB</h2>
+<p><img src="images/jynuu-sizes.png" alt="What you actually download: Windows CPU 27.5 MiB, Linux .deb and .rpm 13.9 MiB, AppImage 87.6 MiB, Windows CUDA 414.6 MiB — measured on the release artifacts" loading="lazy" decoding="async"></p>
+<p>Every number below was measured on the release files in <code>dist/</code> and <code>dist/linux/</code> on 21 December 2026.</p>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Bytes</th>
+<th>MiB</th>
+<th>What it carries</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Jynuu-0.1.0-CPU-x64-setup.exe</code></td>
+<td>28,862,341</td>
+<td><strong>27.5</strong></td>
+<td>App, Leptos UI, CPU <code>llama-server</code> runtime under <code>bin-cpu\</code></td>
+</tr>
+<tr>
+<td><code>Jynuu-0.1.0-CUDA-x64-setup.exe</code></td>
+<td>434,779,820</td>
+<td>414.6</td>
+<td>App, UI, CUDA 12 runtime (<code>ggml-cuda.dll</code>, cudart, cuBLAS, cuBLASLt) under <code>bin-cuda\</code></td>
+</tr>
+<tr>
+<td><code>Jynuu_0.1.0_amd64.deb</code></td>
+<td>14,538,514</td>
+<td><strong>13.9</strong></td>
+<td>Desktop binary + UI; no <code>llama-server</code> inside</td>
+</tr>
+<tr>
+<td><code>Jynuu-0.1.0-1.x86_64.rpm</code></td>
+<td>14,544,111</td>
+<td>13.9</td>
+<td>Same, RPM packaging</td>
+</tr>
+<tr>
+<td><code>Jynuu_0.1.0_amd64.AppImage</code></td>
+<td>91,875,832</td>
+<td>87.6</td>
+<td>Same, self-contained AppImage</td>
+</tr>
+<tr>
+<td>Qwen4 35B A3B <code>UD-Q4_K_M</code> (not bundled)</td>
+<td>35,184,587,040</td>
+<td>32.77 GiB</td>
+<td>The model: two GGUF shards</td>
+</tr>
+</tbody></table>
+<p><strong>A note on units.</strong> The site and release notes say &quot;27.5 MB&quot;; that figure is in MiB (1 MiB = 1,048,576 bytes). In decimal megabytes the same file is 28.9 MB. Both are the same 28,862,341 bytes. We use MiB here so the installer and the model can be compared on one scale.</p>
+<p><strong>Why the Linux packages are half the Windows CPU installer.</strong> The Windows CPU setup bundles the complete CPU <code>llama-server</code> runtime, so a fresh Windows machine needs no separate llama.cpp install and no CUDA toolkit. The Linux <code>.deb</code>/<code>.rpm</code>/AppImage carry the desktop binary and the UI resource, and <code>llama-server</code> must be on <code>PATH</code> or in <code>bin/</code> beside the installed binary. That is a deliberate split — Linux distributions vary too much for one bundled binary — and it is the main reason the Linux packages are 13.9 MiB.</p>
+<p><strong>Why the CUDA installer is 15× the CPU one.</strong> The CUDA 12 runtime is simply large: <code>ggml-cuda.dll</code>, cudart, cuBLAS and cuBLASLt. Both installers register side by side — product names &quot;Jynuu CPU&quot; (<code>com.jynuu.desktop.cpu</code>) and &quot;Jynuu CUDA&quot; (<code>com.jynuu.desktop.cuda</code>) — so installing one does not replace the other. Each has its own Tauri config, and <code>BUILD_VARIANT</code> in <code>crates/jynuu-core/src/config.rs</code> compiles the runtime choice and window title in. <code>runtime_dirs</code> in <code>crates/jynuu-llm/src/llama_server.rs</code> is the one place that decides which bundled folder is tried.</p>
+<p><strong>What is not in any of them.</strong> Weights, and on Linux the engine. On first launch the window downloads Qwen4 35B A3B (about 33 GB), or finds a GGUF you place in <code>models/</code> beside the executable. The app refuses to load a model that is missing a shard, by name.</p>
+<p><strong>The model is 1,219× the installer.</strong> 35,184,587,040 bytes against 28,862,341. That ratio is the point of the whole exercise: the part you run once — the engine, the agent, the UI — is small; the part that is genuinely large is the weights, and there is no honest way around that.</p>
+<h2 id="architecture-one-binary-one-child">Architecture: one binary, one child</h2>
+<p><img src="images/jynuu-architecture.png" alt="Jynuu&#39;s process tree: the Tauri window starts the axum server; llama-server is a managed child; seven crates and the on-disk state of a session" loading="lazy" decoding="async"></p>
+<h3 id="the-processes">The processes</h3>
+<p>Jynuu is three processes at most, and the third is a stock binary.</p>
+<table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Role</th>
+<th>How it talks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jynuu-desktop</code> (Tauri 2)</td>
+<td>Thin frame: starts the server, opens a window (1440×940, min 960×640, titled <code>Jynuu - &lt;catalogue label&gt;</code>), points it at the server</td>
+<td>Reads the server&#39;s port from <code>JYNUU_SERVER_LISTENING=</code>, loads the URL, sends <code>POST /api/shutdown</code> on exit</td>
+</tr>
+<tr>
+<td><code>jynuu-server</code> (axum)</td>
+<td>The whole backend: static UI + SPA fallback, REST <code>/api/*</code>, WebSocket <code>/ws</code>, agent loop, tool registry, SQLite store</td>
+<td>Binds <code>127.0.0.1:8731</code> by default; the desktop picks an ephemeral port with 8731 as fallback</td>
+</tr>
+<tr>
+<td><code>llama-server</code> (stock llama.cpp)</td>
+<td>The inference engine, one model at a time</td>
+<td>HTTP + SSE over localhost; <code>llama-server.pid</code> is the recovery path</td>
+</tr>
+</tbody></table>
+<p>Three details make this robust in practice:</p>
+<ul>
+<li><strong>The child outlives neither parent nor a crash silently.</strong> <code>reap_orphan</code> kills only a <code>llama-server</code> whose parent is gone; the desktop&#39;s exit hook stops it by pid without waiting on a manager lock.</li>
+<li><strong>Never a second engine.</strong> <code>ModelManager</code> owns one lock and one <code>Arc&lt;dyn InferenceEngine&gt;</code>. Downloads, loads and unloads serialize through it.</li>
+<li><strong>Tests need no model.</strong> With <code>JYNUU_MOCK_MODEL=1</code> a <code>MockEngine</code> implements the same trait with canned answers, so the real loop, tools and protocol run headless — no GGUF, no network, no UI.</li>
+</ul>
+<p>The desktop shell is deliberately thin. It does not embed business logic; it starts a server and shows a page. That is why a browser tab at <code>http://127.0.0.1:8731</code> is the same application, and why <code>launch.bat browser</code> / <code>./launch.sh browser</code> works without any Tauri dependency at all.</p>
+<h3 id="the-seven-crates">The seven crates</h3>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>What it owns</th>
+<th>Notable modules</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jynuu-protocol</code></td>
+<td>The wire contract: <code>ClientEvent</code>, <code>ServerEvent</code>, <code>Plan</code>, <code>PlanStep</code>, <code>ToolInfo</code>, <code>TaskView</code></td>
+<td>One crate both sides depend on, so a field cannot be renamed on one side without the other failing to compile</td>
+</tr>
+<tr>
+<td><code>jynuu-core</code></td>
+<td>Config and caps, the model catalogue, presets, mode resolution, token cleaner, GGUF header reader, GPU probe</td>
+<td><code>config.rs</code> holds every budget (126 <code>pub const</code>s); <code>catalog.rs</code>, <code>presets.rs</code>, <code>modes.rs</code>, <code>profile.rs</code>, <code>gguf.rs</code>, <code>triage.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-llm</code></td>
+<td><code>InferenceEngine</code>, the <code>llama-server</code> child, mock engine, hardware sizing, resource planner</td>
+<td><code>llama_server.rs</code>, <code>manager.rs</code>, <code>hardware.rs</code>, <code>mock.rs</code>, <code>resource_planner.rs</code>, <code>budget.rs</code>, <code>recorder.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-store</code></td>
+<td>SQLite sessions, messages, plans, activity</td>
+<td>Conversations only — a run is not a conversation</td>
+</tr>
+<tr>
+<td><code>jynuu-agent</code></td>
+<td>The turn loop, the planned path, tools, context, bounds, rollback, durable tasks, workspace memory</td>
+<td><code>turn.rs</code>, <code>agent.rs</code>, <code>orchestrator.rs</code>, <code>registry.rs</code>, <code>context/</code>, <code>task/</code>, <code>workspace_memory/</code>, <code>loopguard.rs</code>, <code>rollback.rs</code>, <code>report.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-office</code></td>
+<td><code>.pptx</code> / <code>.docx</code> / <code>.xlsx</code> / PDF writers, readers, the package validator</td>
+<td><code>deck.rs</code> (59 KB), <code>document.rs</code> (56 KB), <code>workbook.rs</code> (51 KB), <code>ooxml.rs</code> (25 KB), <code>pdf.rs</code> (23 KB), <code>lib.rs</code> (30 KB)</td>
+</tr>
+<tr>
+<td><code>jynuu-api</code></td>
+<td>axum routes, <code>/ws</code>, static UI, SPA fallback, downloads, feedback, context control</td>
+<td><code>routes.rs</code>, <code>ws.rs</code>, <code>state.rs</code>, <code>recorder.rs</code>, <code>download.rs</code>, <code>guard.rs</code>, <code>context_control.rs</code></td>
+</tr>
+</tbody></table>
+<p>Outside the workspace: <code>ui/</code> is its own Cargo workspace (<code>jynuu-ui</code>), a Leptos 0.8 client-side app built by <code>trunk</code>; <code>src-tauri/</code> is the desktop shell; <code>scripts/</code> holds the <code>.ps1</code>/<code>.sh</code> fetch, dev and packaging scripts.</p>
+<h3 id="the-wire">The wire</h3>
+<p>The UI and server share <code>jynuu-protocol</code>, and the live channel is a JSON WebSocket at <code>/ws</code>: text frames, internally tagged enums, every message an object with <code>&quot;type&quot;: &quot;&lt;snake_case&gt;&quot;</code> plus its fields, empty options omitted. The stability rule is explicit — <strong>add variants and optional fields, do not rename or repurpose existing ones</strong> — and the wire names are pinned by tests. Legacy client names still parse as serde aliases: <code>chat</code> and <code>chat_message</code> for <code>agent_start</code>, <code>agent_stop</code> for <code>stop</code>, <code>approve</code> for <code>approval_response</code>.</p>
+<p>The client sends a small vocabulary: <code>agent_start</code> (message, workspace, session, preset, active tools, effort, <code>full_access</code>, <code>resume</code>), <code>stop</code>, <code>approval_response</code>, <code>document_focus</code>, <code>task_control</code> (<code>pause</code>/<code>resume</code>/<code>cancel</code>/<code>reload</code>), <code>compact_context</code>, <code>memory_action</code> (<code>pin</code>/<code>unpin</code>/<code>forget</code>/<code>supersede</code>), <code>annotate_context</code> and <code>ping</code>. The server sends back tokens, reasoning, tool calls and results, progress rows, phases, plan updates, approvals with diff previews, model status and download progress, task updates, context usage and memory events, and ends every turn with <code>message_complete</code>.</p>
+<p>One turn on the socket looks like this:</p>
+<pre><code>client → agent_start
+server → agent_started
+server → agent_phase / agent_call_started
+server → reasoning*, token*                (thinking and the action call)
+server → agent_call_ended
+server → progress_tool_call
+server → tool_approval                     (only when the call needs approval)
+client → approval_response
+server → tool_result / progress_tool_result
+server → progress_step_complete
+        … one action per iteration …
+server → agent_plan_update
+server → agent_complete
+server → message_complete                  (terminal; content is the reply)
+</code></pre>
+<p><code>full_access</code> deserves a note: it is not a setting. It rides one <code>agent_start</code> message, grants that turn unasked access to the workspace folder, is shown in red while on, and resets on a folder change.</p>
+<h3 id="what-a-session-keeps-on-disk">What a session keeps on disk</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it holds</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&lt;data_dir&gt;/sessions.db</code></td>
+<td>SQLite: sessions, messages, plans, activity</td>
+<td>Conversations</td>
+</tr>
+<tr>
+<td><code>runs/&lt;run_id&gt;/state.json</code></td>
+<td>Message, goal, steps, stop reason</td>
+<td>Written to <code>.tmp</code>, flushed and renamed — a crash leaves the last complete picture</td>
+</tr>
+<tr>
+<td><code>runs/&lt;run_id&gt;/events.jsonl</code></td>
+<td>One line per settled job, append-only</td>
+<td>Rotated at 1 MiB; 20 finished runs kept; unfinished runs never pruned</td>
+</tr>
+<tr>
+<td><code>tasks/&lt;id&gt;/task.json</code> + <code>events.jsonl</code></td>
+<td>Durable tasks, jobs, claims, checkpoints</td>
+<td>Atomic replace; 40 finished tasks, 8 checkpoints each</td>
+</tr>
+<tr>
+<td><code>workspace-memory/&lt;id&gt;/index.json</code></td>
+<td>Derived lexical index of what earlier tasks learned about a folder</td>
+<td>Derived data; the workspace is never touched; a corrupt index is moved aside and rebuilt</td>
+</tr>
+<tr>
+<td><code>llama-server.pid</code></td>
+<td>The engine child&#39;s pid</td>
+<td>The recovery path when the parent dies</td>
+</tr>
+<tr>
+<td><code>&lt;workspace&gt;/.jynuu-tools.json</code></td>
+<td>Per-workspace tool activation</td>
+<td>Versioned (<code>TOOLS_DEFAULTS_VERSION</code> 17)</td>
+</tr>
+<tr>
+<td><code>&lt;workspace&gt;/.jynuu/shell-output/</code></td>
+<td>Full output of background commands</td>
+<td>20 files, 64 MiB cap</td>
+</tr>
+<tr>
+<td><code>&lt;workspace&gt;/_backups/</code></td>
+<td>Copies every write keeps</td>
+<td>Powers <code>restore_file</code> and rollback</td>
+</tr>
+</tbody></table>
+<h2 id="the-agent-loop">The agent loop</h2>
+<p><img src="images/jynuu-turn-loop.png" alt="One turn of the Jynuu agent loop: agent_start, one constrained action call, orchestrator gates, the tool runs, acceptance probes, observation, and a loop back to the next call — with a finish branch into report and verification" loading="lazy" decoding="async"></p>
+<h3 id="two-paths-one-agent">Two paths, one agent</h3>
+<p>There are two ways a turn can run, and the choice is deliberate:</p>
+<ul>
+<li><strong>The live path — <code>Agent::run_loop</code> in <code>turn.rs</code>.</strong> A normal turn is a model-led tool loop: one constrained action call chooses <strong>one tool call or a finish</strong>, the result is appended as an observation, and the next call sees it. No plan is written before the work. This is the path almost every conversation takes.</li>
+<li><strong>The planned path — <code>Agent::run</code> in <code>agent.rs</code>.</strong> Used for direct questions and deterministic fan-out. A plan is a tree: <code>Call</code> (one tool call), <code>Branch</code> (a task whose children are drafted when the run reaches it) and <code>Loop</code> (expanded in code over a resolved list). A later task is drafted with that task alone in view, and <code>branch::graft</code> inserts its children immediately after the branch so no earlier step is renumbered and a <code>STEP_&lt;n&gt;.result</code> binding keeps its meaning.</li>
+</ul>
+<p>Why keep both? Because a plan written before any evidence exists is expensive and often wrong, while some work is genuinely deterministic. If the request is &quot;append this line to every file in this list&quot;, expanding 256 files into 256 idempotent steps is something code can do — <code>FANOUT_MAX_ITEMS</code> is 256 and the expansion costs <strong>no model call</strong>. The planned path also stays for rollback and its tests.</p>
+<h3 id="one-turn-step-by-step">One turn, step by step</h3>
+<ol>
+<li><strong>Resolve the turn.</strong> Mode and preset come from the message, conversation memory, workspace files or the default (see below). The tool surface is merged from defaults, preset policy and the UI&#39;s <code>active_tools</code>.</li>
+<li><strong>Restore.</strong> Resumable jobs are restored and re-probed against the workspace.</li>
+<li><strong>Meter.</strong> Every model call goes through <code>MeteredEngine</code> / <code>AdmittingEngine</code>, which count calls, tokens and wall clock and decide whether a call fits.</li>
+<li><strong>Compact if needed.</strong> History is folded or summarised before the call (see the context section).</li>
+<li><strong>One action call.</strong> <code>ask_action</code> under <code>Purpose::Act</code> asks for exactly one tool call or a finish, as constrained JSON. A truncated reply is continued at most <strong>2</strong> times, then the turn stops as <code>OutputTruncated</code>.</li>
+<li><strong>Loop guard.</strong> Before the call runs, three counters check whether this is the same call failing the same way, a look-only streak, or a round that produced nothing.</li>
+<li><strong>Orchestrate.</strong> The orchestrator resolves every path against the workspace root (escapes are refused), checks approvals, takes backups, dedupes and executes.</li>
+<li><strong>Acceptance.</strong> <code>acceptance::apply</code> probes the environment for the step&#39;s acceptance condition and records up to 240 characters of evidence.</li>
+<li><strong>Rollback check.</strong> If a previously passing check now fails, it is a regression; <strong>3</strong> consecutive regressions restore the affected paths from backups and the turn says what it ruled out.</li>
+<li><strong>Clip.</strong> A tool result is stored up to <strong>8,000</strong> characters; the full text is kept as an artifact. Observations are capped at 64,000 characters.</li>
+<li><strong>Finish.</strong> <code>report::render</code> builds the report from the plan&#39;s own steps; <code>report::missing_deliverables</code> fails the run if a declared deliverable is absent; <code>Contract::from_plan</code> derives what must be true; <code>verify_task</code> checks it; <code>finish_run</code> settles the status.</li>
+</ol>
+<p>A run ends in one of five states: <code>Running</code>, <code>Done</code>, <code>Failed</code>, <code>Cancelled</code>, <code>Stopped</code>. <code>Stopped</code> is the important one: it means a ceiling was reached — calls or wall clock — and the run is <strong>resumable without redoing finished work</strong>.</p>
+<h3 id="the-tools-and-their-four-gates">The tools and their four gates</h3>
+<p>The registry ships <strong>46 tools</strong>: 7 read-only tools that are always on, and 39 that are on by default in a fresh workspace and switchable per folder.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Tools</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reading (always on)</td>
+<td><code>read</code>, <code>list_directory</code>, <code>grep</code>, <code>glob</code>, <code>find_in_document</code>, <code>find_file</code>, <code>open_document</code></td>
+</tr>
+<tr>
+<td>Files</td>
+<td><code>write</code>, <code>edit</code>, <code>append_line</code>, <code>move_file</code>, <code>patch</code>, <code>delete_file</code>, <code>code_outline</code>, <code>restore_file</code>, <code>list_backups</code>, <code>save_a_copy</code>, <code>reveal_file</code></td>
+</tr>
+<tr>
+<td>Shell and tests</td>
+<td><code>shell</code>, <code>run_tests</code>, <code>git</code>, <code>wait</code>, <code>cancel</code></td>
+</tr>
+<tr>
+<td>Web and delegation</td>
+<td><code>webfetch</code>, <code>websearch</code>, <code>subagent</code>, <code>question</code>, <code>classify</code>, <code>skill</code>, <code>todowrite</code>, <code>cd</code></td>
+</tr>
+<tr>
+<td>Folders</td>
+<td><code>folder_read</code>, <code>folder_replace</code>, <code>merge_folder</code>, <code>daily_report</code>, <code>file_inventory</code></td>
+</tr>
+<tr>
+<td>Office</td>
+<td><code>create_presentation</code>, <code>revise_presentation</code>, <code>create_document</code>, <code>read_document</code>, <code>revise_document</code>, <code>create_spreadsheet</code>, <code>edit_workbook</code>, <code>read_workbook</code>, <code>export_pdf</code>, <code>save_style_guide</code></td>
+</tr>
+</tbody></table>
+<p>Many of these are <strong>1:1 Rust ports of the OpenCode tool set</strong> — <code>read</code> pages 2,000 lines / 50 KiB at a time with a read ledger, <code>edit</code> requires a unique <code>oldString</code>, <code>patch</code> applies a multi-file diff. The app tools are added after them in <code>ToolRegistry::new</code>; <code>RETIRED_TOOLS</code> names legacy tools that are skipped, and <code>UNPORTED_TOOLS</code> is empty — every tool listed in <code>/api/tools</code> is implemented by this build. (Tools listed but missing would show <code>available: false</code>, so Settings could explain the gap; none do.)</p>
+<p><strong>Four gates</strong> stand between a tool and the model:</p>
+<ol>
+<li><strong>Defaults.</strong> The 7 reading tools are forced on. The 39 others are in <code>ON_BY_DEFAULT_TOOLS</code>, recorded per workspace in <code>.jynuu-tools.json</code> with a version, so a later release adding a tool does not silently switch it on in an old workspace.</li>
+<li><strong>Presets.</strong> A preset may only narrow activation, never widen it. Office presets block the shell; a code preset blocks deck tools. A workspace holding source code resolves to <code>code</code> rather than an Office preset, because &quot;make a deck from this repo&quot; is one turn of a session that also compiles — and <code>presets::blocked_for</code> lifts the shell block when an Office mode is named in a code workspace.</li>
+<li><strong>The UI&#39;s <code>active_tools</code>.</strong> What the user has switched on in Settings for this workspace.</li>
+<li><strong>Approvals.</strong> Writes are auto-approved; <code>shell</code>, mutating <code>git</code> and deletions ask, and the card carries a <strong>diff preview</strong>. <code>delete_file</code> is the one write that always asks, because a deletion has no diff to read — and it backs the file into <code>_backups/</code> first so <code>restore_file</code> can undo it.</li>
+</ol>
+<p>The registry tests <code>*_reach_the_model_through_all_four_gates</code> are the reference for this: a tool that bypasses any gate is a failing build.</p>
+<h3 id="presets-and-mode-resolution">Presets and mode resolution</h3>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Step budget</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>presentation</code></td>
+<td>12</td>
+<td>Idea, document or folder of notes → slide deck</td>
+</tr>
+<tr>
+<td><code>document</code></td>
+<td>12</td>
+<td>Write or revise a document someone will read</td>
+</tr>
+<tr>
+<td><code>spreadsheet</code></td>
+<td>12</td>
+<td>Build or edit a workbook the user will keep</td>
+</tr>
+<tr>
+<td><code>general</code></td>
+<td>12</td>
+<td>The mode that narrows nothing</td>
+</tr>
+<tr>
+<td><code>research</code></td>
+<td>12</td>
+<td>Read, search and gather before answering</td>
+</tr>
+<tr>
+<td><code>code_review</code></td>
+<td>10</td>
+<td>Review a change</td>
+</tr>
+<tr>
+<td><code>code</code></td>
+<td>16</td>
+<td>Change code and run it</td>
+</tr>
+<tr>
+<td><code>refactor</code></td>
+<td>15</td>
+<td>Restructure without changing behaviour</td>
+</tr>
+<tr>
+<td><code>debug</code></td>
+<td>12</td>
+<td>Reproduce, isolate, fix</td>
+</tr>
+<tr>
+<td><code>full_stack</code></td>
+<td>20</td>
+<td>The largest budget</td>
+</tr>
+<tr>
+<td><code>quick_fix</code></td>
+<td>4</td>
+<td>A small, targeted change</td>
+</tr>
+</tbody></table>
+<p>A plan is one batch, not the whole job: work that did not fit goes into <code>Plan.remaining</code> and the next batch is planned from it, growth bounded at 3× the preset&#39;s step budget (<code>REPLAN_MAX_GROWTH</code>), with at most 64 tool steps across a turn (<code>TURN_STEP_CEILING</code>). A plan step that names a path outside the declared <code>Plan.scope</code> is refused before it runs.</p>
+<p>Mode resolution walks four sources in order: <strong>the words of the message → conversation memory → the workspace files → <code>general</code></strong>. Office entries are recognised up to 800 characters in (<code>OFFICE_ENTRIES</code>), conversation memory remembers up to 256 recent entries, and a workspace whose files look like source code resolves to <code>code</code>.</p>
+<h3 id="bounds-against-a-stuck-run">Bounds against a stuck run</h3>
+<p>A local 35B model can loop. The app is built around that assumption, and every bound is a constant in <code>config.rs</code> with a test.</p>
+<table>
+<thead>
+<tr>
+<th>Guard</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Meter</strong></td>
+<td>A turn is bounded by model calls and wall clock, not by steps. Both are unlimited by default; <code>JYNUU_MAX_CALLS_PER_TURN</code>, <code>JYNUU_TURN_WALL_CLOCK_SECS</code> or <code>AgentRun::call_ceiling</code> sets a cap. One call is reserved for the answer (<code>work_room</code>). A ceiling ends the turn <code>Stopped</code></td>
+</tr>
+<tr>
+<td><strong>Loop guard</strong></td>
+<td>Same call failing the same way: advise at <strong>2</strong>, refuse before running at <strong>3</strong>. Look-only streak (reads with no decision): <strong>5</strong>. A round that produced nothing: <strong>2</strong> stalls</td>
+</tr>
+<tr>
+<td><strong>Progress review</strong></td>
+<td>When a round finishes no step, a short non-thinking <code>Purpose::Assess</code> call (300 tokens, 12 rows) says whether the round made progress; any failure falls back to the structural verdict</td>
+</tr>
+<tr>
+<td><strong>Truncation</strong></td>
+<td>A truncated action reply is continued at most <strong>2</strong> times</td>
+</tr>
+<tr>
+<td><strong>Retries</strong></td>
+<td>A job is attempted at most <strong>3</strong> times; a failed call is rewritten once by <code>planner::repair_after_failure</code> rather than re-run with the same arguments; a shared budget of <strong>2</strong> parameter repairs per turn</td>
+</tr>
+<tr>
+<td><strong>Drafting</strong></td>
+<td>A tool whose body is drafted at execution (<code>write</code>&#39;s content, <code>edit</code>&#39;s <code>newString</code>) is planned without it and drafted against 12,000 tokens, at most <strong>6</strong> drafts per turn, shown 12,000 characters of the file being rewritten. A reply that still hits the ceiling is rejected as a fragment rather than written</td>
+</tr>
+<tr>
+<td><strong>Rollback</strong></td>
+<td>A passing check is a fact about a file. <strong>3</strong> consecutive regressions restore the run&#39;s own paths from backups. Only paths this run wrote are tracked; a write that failed its own check keeps the check; a file whose mtime is newer than the run&#39;s last write belongs to someone else and is reported, not overwritten</td>
+</tr>
+<tr>
+<td><strong>Report</strong></td>
+<td>Computed from the plan&#39;s steps, never from the model&#39;s sentence. Names up to 8 failures before &quot;and N more&quot;, reports attempts above one, declared paths, missing deliverables and scope violations</td>
+</tr>
+</tbody></table>
+<p>The design principle behind the loop guard is worth stating plainly: the three failure shapes cost differently. Repeating an identical failing call wastes a whole model call; looking without deciding wastes steps but no environment change; a stalled round wastes everything. So they have different thresholds and different responses — advise first, refuse only after a warning.</p>
+<h3 id="context-what-one-call-may-see">Context: what one call may see</h3>
+<p>On a 35B model with a 32k default window, context is the budget the whole design is built around. One call sees four layers, always in order <strong>A → D</strong>, so the stable prefix stays the engine&#39;s cache prefix:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Content</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>A — identity</strong></td>
+<td>System prompt and tool catalogue</td>
+<td>Stable, cacheable</td>
+</tr>
+<tr>
+<td><strong>B — run state</strong></td>
+<td>The request, the goal, what the answer must cover</td>
+<td>Per run</td>
+</tr>
+<tr>
+<td><strong>C — observations</strong></td>
+<td>The evidence page: tool results, masked, in epochs</td>
+<td>Per run</td>
+</tr>
+<tr>
+<td><strong>D — notices</strong></td>
+<td>The recitation (400 chars) and this call&#39;s instruction</td>
+<td>Built per call, never stored</td>
+</tr>
+</tbody></table>
+<p>The <strong>evidence page</strong> is packed by token cost to a target of 1,500 tokens with a hard ceiling of 3,000. Required content — failures, exact anchors, named dependencies — may exceed the target but never the ceiling; past it the call gate refuses the request rather than silently cutting it. Blocks are 2,500 / 1,500 / 400 characters for the newest step, the one before it and older steps, with a pointer for what was cut, and the file-target index may spend 240 tokens.</p>
+<p><strong>Scoping</strong> keeps a call inside its task: it sees that task&#39;s results, the results its parameters name, every failure from any task, and one digest line per other task. The masking window moves only at a node boundary, at most once per 10 steps or early when the page reaches 60% of the call&#39;s budget — and <strong>never hides a failure</strong>.</p>
+<p><strong>Pressure and compaction</strong> have three stages:</p>
+<ol>
+<li>Below 85% of the window the prompt is left alone. Above it, optional context is compressed toward 65%, keeping at most <code>min(3,072, max_input/6)</code> recent verbatim tokens. A folded history message becomes a stub of at most 240 characters that keeps role, omitted size, failure lines and explicit constraints; <code>fold_in_place</code> does this without moving indices, so the read ledger and checkpoint references stay valid.</li>
+<li>At the ceiling, summary compaction follows the OpenCode 2.6.4 rule: ceiling <code>W − max(15%, 16k)</code>, keep <code>min(15k, 40% of ceiling)</code>, clip 2,000, tool output 1,250, retry at 0.85 / 0.7 / 0.5 / 0.35 of the ceiling.</li>
+<li>A call that still does not fit is refused by the call gate, never silently cut.</li>
+</ol>
+<p>Other pieces that make long sessions work:</p>
+<ul>
+<li><strong>The working-file block and read ledger.</strong> When a read page is folded out of the transcript, its text is restored verbatim into a working-file block on the next call (upper bound 96,000 characters, window-scaled). A repeated read of a visible page is answered with &quot;already in view&quot;; a sub-range of an evicted page is redirected to <code>read(path, offset=first, limit=count)</code>; an exact request for a hidden page runs and brings it back.</li>
+<li><strong>Checkpoint and session memory.</strong> A checkpoint is derived from durable records, never from a model call: 600 tokens, at most 64 entries, 200 characters a line. The first user request is pinned through history fetch when it fits in a third of the history budget; otherwise the newest messages that fit 24,000 characters are replayed. Manual actions — <code>pin</code>, <code>unpin</code>, <code>forget</code>, <code>supersede</code> — never edit the transcript; they change the derived view.</li>
+<li><strong>Clipped artifacts.</strong> A result cut for storage keeps its full text as an artifact: 256 KiB per result, 4 MiB per run, 64 MiB overall, 16 KiB per <code>read_slice</code>. A handle goes stale when its revision changes; the quota refuses a new capture rather than evicting a handle an active binding relies on.</li>
+<li><strong>No background inference.</strong> Semantic notes are an experiment, off by default, bounded, explanatory only — they cannot grant permissions or change plan status.</li>
+</ul>
+<h3 id="durable-tasks-and-workspace-memory">Durable tasks and workspace memory</h3>
+<p>A conversation holds <strong>tasks</strong>; a task holds <strong>jobs</strong>; a job holds <strong>claims</strong> on the paths it touches while it runs.</p>
+<pre><code>conversation
+  └── task      durable; has requirements, a budget and an outcome
+        └── job one executable operation with an id that never changes
+              └── claim   the paths it touches while it runs
+</code></pre>
+<ul>
+<li>A job id is minted once, never derived from a step number or display order.</li>
+<li>The scheduler runs independent tool jobs up to <strong>4</strong> at a time (<code>TASK_WORKERS</code>), with path claims so two writes of one file cannot overlap and <strong>one <code>Inference</code> claim that serializes every decode</strong> — a job never starts a second engine.</li>
+<li>Caps: 500 jobs per task, 3,600 seconds per segment outside a turn, 2,000 ms cancel grace before a cancelled job is recorded <code>Interrupted</code> (outcome unknown) rather than <code>Failed</code>, 4,000 characters before a result becomes an artifact.</li>
+<li>A task has its own cumulative budget that a resume never resets, and <code>tests/crash.rs</code> plus the <code>task-crash</code> binary abort a process mid-job on purpose to test what the store recovers.</li>
+<li>The window never drives the scheduler. It sends <code>task_control</code> (<code>pause</code>/<code>resume</code>/<code>cancel</code>/<code>reload</code>); the server decides. <code>TaskView</code> has no method that mutates anything.</li>
+</ul>
+<p><strong>Workspace memory</strong> is separate from any task: it is what earlier tasks learned about a folder. The index lives under <code>&lt;data_dir&gt;/workspace-memory/</code>; the workspace itself is never touched. Chunks carry the file, anchor and content hash they were read from, and knowledge items carry the sources they were derived from — a changed file makes the items naming it stale, and <code>recheck</code> clears staleness, not the passage of time. Retrieval is <strong>lexical — BM25 plus exact matches — and is never called semantic</strong>; no embedding model is loaded beside the engine. Scanning skips secret-bearing names and private-key bodies, and inventories unsupported files without pretending to have read them. Caps: 4,000 files, 2 MiB per file, 30,000 chunks, 400 knowledge items, 96 files per first sync, 64 rehashes per fast sync, 8 hits and 2,400 characters of evidence per query.</p>
+<h2 id="the-document-writers">The document writers</h2>
+<p>This is where Jynuu is most unusual among local agents. Most agents that produce Office files either shell out to Python (<code>python-docx</code>, <code>python-pptx</code>, <code>openpyxl</code>), require Microsoft Office or LibreOffice to be installed, or emit HTML renamed to <code>.doc</code>. Jynuu writes <strong>OOXML and PDF itself, in Rust, with no third-party document library</strong>.</p>
+<p>The <code>jynuu-office</code> crate is about 250 KB of source across a dozen files: <code>deck.rs</code> (59 KB) for <code>.pptx</code>, <code>document.rs</code> (56 KB) for <code>.docx</code>, <code>workbook.rs</code> (51 KB) for <code>.xlsx</code>, <code>ooxml.rs</code> (25 KB) for the shared package machinery and validator, <code>pdf.rs</code> (23 KB), <code>lib.rs</code> (30 KB), plus readers and editors (<code>docx_edit.rs</code>, <code>docx_read.rs</code>, <code>deck_read.rs</code>, <code>workbook_read.rs</code>) and helpers (<code>props.rs</code>, <code>text.rs</code>).</p>
+<p>Three properties make the output trustworthy:</p>
+<ol>
+<li><strong>The writers emit real packages.</strong> OOXML is a ZIP of XML parts with content types and relationships. The crate builds them directly and then runs its own validator, <code>jynuu_office::ooxml::problems</code>, which checks the package the way a viewer would — and the writer <strong>deletes what a viewer would repair</strong> rather than shipping a file that opens with a warning.</li>
+<li><strong>Verification reopens the file as its own format.</strong> The four-level ladder is L1 execution (did the tool run), L2 content (is the expected content there), L3 functional (a <code>.docx</code>/<code>.xlsx</code>/<code>.pptx</code> is reopened as that format; a PDF&#39;s header and trailer are checked; plain text has no behaviour and the verifier says so), and L4 task-level <code>verify_task</code>. A deliverable can still be reported <code>Unverified</code> — the app would rather say so than pretend.</li>
+<li><strong>Two independent checks.</strong> Package validation proves a file is self-consistent, not that a viewer draws it. <code>scripts/render-check.ps1</code> / <code>.sh</code> converts every Office file in a folder with LibreOffice and fails on an empty one; without LibreOffice it prints a skip and exits 0. The <code>eval</code> binary runs each task against a fresh fixture workspace through the real agent (mock or real engine), checks the answer, the plan steps and the files on disk, and requires Office outputs to pass the package validator.</li>
+</ol>
+<p><strong>The PDF writer</strong> has a narrow, honest scope: it turns a <code>.docx</code> or <code>.xlsx</code> the app already wrote into a PDF. It reads the document model back out and lays it out — a deck is refused — using the standard Helvetica faces with WinAnsi encoding. Text in a script those faces cannot draw is refused with the characters named, rather than rendered as empty boxes. The text is real, searchable and copyable: blocks are headings, paragraphs, bullets, tables and spaces on Letter or A4. Nothing here pretends to be a full typesetting engine.</p>
+<p>The Office tools exposed to the model are <code>create_presentation</code>, <code>revise_presentation</code>, <code>create_document</code>, <code>read_document</code>, <code>revise_document</code>, <code>create_spreadsheet</code>, <code>edit_workbook</code>, <code>read_workbook</code>, <code>export_pdf</code> and <code>save_style_guide</code>. The three Office presets (<code>presentation</code>, <code>document</code>, <code>spreadsheet</code>) allow the matching tools and block the shell, so a deck turn cannot wander into arbitrary commands.</p>
+<h2 id="the-runtime-and-the-model">The runtime and the model</h2>
+<h3 id="one-model-in-the-catalogue">One model in the catalogue</h3>
+<p>The shipped catalogue has one model: <code>qwen4-35b-a3b</code>, architecture <code>qwen4exp</code>, Unsloth&#39;s <code>UD-Q4_K_M</code> build in two shards — <code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code> (23,664,328,800 bytes) and <code>…-00002-of-00002.gguf</code> (11,520,258,240 bytes). Together: <strong>35,184,587,040 bytes = 32.77 GiB</strong>.</p>
+<p><code>catalog.rs</code> owns what may be loaded, downloaded and sized. A file belongs to a <em>family</em>, which is what the gate accepts; a model is a <strong>set of files</strong>, because a 35B GGUF ships in shards and llama.cpp opens only the first. The gate refuses any shard but the first, the picker shows one row per model, and a model counts as present only when <strong>every</strong> file is. Downloads write <code>.part</code> and rename when the body is whole.</p>
+<h3 id="stock-llama-server-never-a-fork">Stock llama-server, never a fork</h3>
+<p>Jynuu does not fork or patch llama.cpp and does not build it from source at install time. <code>llama-server</code> is a stock binary — b12977 in the benchmark runs, b13562 in the Linux test — started as a child and spoken to over HTTP/SSE. The engine flags the app passes are a short list: <code>--host</code>, <code>--port</code>, <code>-c</code> (context), <code>-fa</code>, <code>--jinja</code>, <code>-ngl</code>, <code>-t</code>, plus optional speculative-decoding flags (<code>--spec-type draft-simple</code> with <code>--spec-draft-model</code>, or <code>--spec-type draft-mtp</code> with <code>--spec-draft-n-max 2</code>).</p>
+<p><strong>The engine is sized before it starts.</strong> <code>hardware::fit_context</code> gives the KV cache a share of the RAM left after the weights; the smaller of that and <code>JYNUU_CONTEXT</code> (default 32,768, clamped at 262,144) is what <code>-c</code> gets. Weights that do not fit are refused with the shortfall rather than paged. Threads are the physical core count capped at 8, and a typed count wins. <code>warm.rs</code> warms the shared system prefix so the first real call hits the cache.</p>
+<p><strong>The model says what it can be asked for.</strong> <code>profile::profile_for</code> walks the GGUF header (<code>gguf::read_header</code>) and reads the chat template: a template that never mentions <code>reasoning_effort</code> ignores the setting, so <code>/api/thinking</code> offers only the rungs the model can tell apart. The profile also carries the size tier.</p>
+<h3 id="thinking-control-and-sampling">Thinking control and sampling</h3>
+<p><code>ReasoningEffort</code> has four levels, each a fixed thinking budget: <code>off</code> <strong>0</strong>, <code>low</code> <strong>256</strong>, <code>medium</code> <strong>768</strong>, <code>xhigh</code> <strong>2,048</strong> tokens. The level is chosen per message in the composer and applies to every call the turn makes — plan, repairs, step notes and answer alike. <code>off</code> is sent as <code>enable_thinking: false</code>, because the template rejects it in <code>reasoning_effort</code>. The engine starts with <code>THINK_BUDGET_CEILING</code>, so no call thinks past it, and a call that exhausts its budget is told to commit and answer.</p>
+<p>Sampling is the model card&#39;s, with one deliberate detail:</p>
+<table>
+<thead>
+<tr>
+<th>Purpose</th>
+<th>temperature</th>
+<th>top_p</th>
+<th>top_k</th>
+<th>min_p</th>
+<th>presence</th>
+<th>repeat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Thinking and answer</td>
+<td>1.0</td>
+<td>0.95</td>
+<td>20</td>
+<td>0</td>
+<td>0</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>Instruct</td>
+<td>0.7</td>
+<td>0.80</td>
+<td>20</td>
+<td>0</td>
+<td>1.5</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>Agent JSON</td>
+<td>0.6</td>
+<td>0.95</td>
+<td>20</td>
+<td>0</td>
+<td>0</td>
+<td>1.05</td>
+</tr>
+</tbody></table>
+<p><code>min_p</code> is passed explicitly as 0 because llama.cpp defaults it to 0.05 — leaving it out would silently change the model card&#39;s sampling.</p>
+<h3 id="the-six-things-the-app-does-not-do-yet">The six things the app does not do yet</h3>
+<p><code>BENCHMARKS.md</code> documents its own limits, each measured. They are the honest edge of v0.1.0:</p>
+<table>
+<thead>
+<tr>
+<th>Gap</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>No request above 256k</strong></td>
+<td><code>MAX_CONTEXT = 262_144</code> clamps every request, though the model reports 1M. 500k and 1M silently become 256k</td>
+</tr>
+<tr>
+<td><strong>Never sends <code>-ctk</code>/<code>-ctv</code></strong></td>
+<td>KV quantisation is not selectable, so every q8_0/q4_0 win below is unreachable through the app</td>
+</tr>
+<tr>
+<td><strong>KV constant 2.4× too high</strong></td>
+<td><code>KV_BYTES_PER_TOKEN = 49_152</code> is a dense-model figure; this model costs 20,480, so <code>fit_context</code> narrows contexts far more than the machine needs</td>
+</tr>
+<tr>
+<td><strong>No RAM fallback</strong></td>
+<td>The planner checks the dense part against VRAM but not the chosen KV, so a 200k request can plan an over-committed card and the engine never finishes loading</td>
+</tr>
+<tr>
+<td><strong>Always prefers the card</strong></td>
+<td><code>plan()</code> returns a GPU plan whenever one exists, but above ~300k the CPU-only plan is 3–10× faster. It needs a floor on the expert cache: below it, no offload at all</td>
+</tr>
+<tr>
+<td><strong>CPU-only disables drafting</strong></td>
+<td><code>ExecutionPlan::cpu_only</code> sets <code>draft_mtp: false</code> — measured to cost 13% at 4k (15.4 with the MTP head against 13.6 without) and 6% at 100k (14.8 against 13.9). The head is in the file either way</td>
+</tr>
+</tbody></table>
+<p>These are documented in the <a href="qwen4-35b-a3b-deep-dive.html#running-it-in-jynuu">Qwen4 deep dive</a> as well, and they are the next round of work.</p>
+<h2 id="the-window-tokens-thinking-and-one-css-gotcha">The window: tokens, thinking and one CSS gotcha</h2>
+<p>The UI is a Leptos 0.8 client-side app in its own Cargo workspace, built by <code>trunk</code>, with a release profile of <code>opt-level = &quot;s&quot;</code> and LTO — the bundle is downloaded or embedded, not hot-looped. The reducer and the markdown rules are plain functions, so <code>cargo test</code> in <code>ui/</code> runs natively with no browser and no wasm runtime.</p>
+<p>The window was redesigned around one idea: <strong>a deep navy conversation rail beside a light, silk-wave workspace, with one primary blue</strong> for accent, focus and the send button. All colours are custom properties on <code>:root</code>; the dark scheme is a second <code>:root</code> block under <code>@media (prefers-color-scheme: dark)</code> that <strong>restates the tokens</strong> rather than overriding rules, so any component that uses a token follows the setting for free. The light palette is <code>#eef4fe</code> background, <code>#0b1f4d</code> text, <code>#1f6ff0</code> accent (white on accent is 4.6:1; body text tokens keep at least 4.5:1 on <code>--bg</code> and <code>--bg-raised</code>). In dark mode <code>--wave-opacity</code> becomes 0 so the light ribbons do not turn into bright bands.</p>
+<p>Two details say a lot about how it is built:</p>
+<ul>
+<li><strong>The call phase is <code>working</code> on the wire, but the disclosure title reads &quot;Thinking&quot;.</strong> A reader waiting on the model is watching it think. <code>phase_label</code> maps every call phase (<code>planning</code>, <code>working</code>, <code>drafting</code>, <code>repairing</code>, <code>replanning</code>, <code>answering</code>) and falls back to &quot;Thinking&quot;.</li>
+<li><strong>A thought body is not raw text.</strong> Both live and stored thoughts render through the same renderer with hard line breaks, fenced blocks become framed <code>.code-panel</code>s with a language label, inline code that names a file becomes a file chip with a document icon, and raw HTML in model output is escaped to text, never executed. A collapsed thought builds its body only when opened.</li>
+</ul>
+<p>One gotcha is documented so nobody reintroduces it: <strong>do not put <code>backdrop-filter</code> on <code>.composer</code></strong>. A filtered element becomes the containing block for <code>position: fixed</code> descendants, and the mode and thinking menus use a fixed <code>.menu-backdrop</code> — the menus stopped closing on an outside click until the filter was removed. The dock&#39;s opacity was raised instead.</p>
+<h2 id="measured-on-the-reference-machine">Measured on the reference machine</h2>
+<p>Everything in this section is from <code>BENCHMARKS.md</code>: a Qwen4 35B A3B <code>UD-Q4_K_M</code> (32.77 GiB, two shards) on llama.cpp b12977, on an RTX 4060 8188 MiB, an i5-13400 (6P + 4E, 16 threads) and 31.7 GiB of DDR5-5600. Each row is 3–4 warm generations of one fixed prompt after the model reports loaded, at position ~30, so the tables price the context <em>allocation</em>, not attention at depth. All rows use <code>--load-mode mmap --lazy-mode on -fa on -np 1 --jinja --no-webui --spec-type draft-mtp --spec-draft-n-max 2</code>.</p>
+<p>The machine is deliberately awkward: <strong>the weights are 32.77 GiB and the RAM is 31.7 GiB</strong>. The model does not fit in RAM on either path, so experts and the KV cache compete for whatever is left.</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>GPU best (KV type)</th>
+<th>CPU-only best (KV type)</th>
+<th>Winner</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td><strong>40.5</strong> tok/s (f16)</td>
+<td>15.4 tok/s (f16)</td>
+<td>GPU, 2.6×</td>
+</tr>
+<tr>
+<td>32k</td>
+<td><strong>30.7</strong> tok/s (f16)</td>
+<td>15.1 tok/s (q8_0)</td>
+<td>GPU, 2.1×</td>
+</tr>
+<tr>
+<td>100k</td>
+<td><strong>30.2</strong> tok/s (q8_0)</td>
+<td>15.3 tok/s (q8_0)</td>
+<td>GPU, 2.0×</td>
+</tr>
+<tr>
+<td>200k</td>
+<td><strong>29.3</strong> tok/s (q4_0)</td>
+<td>15.0 tok/s (f16)</td>
+<td>GPU, 1.8×</td>
+</tr>
+<tr>
+<td>500k</td>
+<td><strong>16.1</strong> tok/s (q4_0)</td>
+<td><strong>16.1</strong> tok/s (q4_0)</td>
+<td>tie (1.0×)</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>3.28 tok/s (q4_0)</td>
+<td><strong>15.0</strong> tok/s (q4_0)</td>
+<td><strong>CPU, 4.6×</strong></td>
+</tr>
+</tbody></table>
+<p>Two conclusions follow, and both are counter-intuitive:</p>
+<ul>
+<li><strong>On the CPU, context is free.</strong> 4k to 1M is 15.4 down to 14.8 tok/s — a 4% difference across a 256× change in context, with 20 GiB of KV cache allocated on a 31.7 GiB machine. A depth test confirmed it: a 31,201-token prompt prefilled once and re-sent with <code>cache_prompt: true</code> gave medians of 14.46 (f16), 14.41 (q8_0) and 14.70 (q4_0) tok/s — within 2% of each other and 6% below depth 0. A bandwidth-bound path would have had to move 36% more bytes per token; it moved 6%, so CPU decode here is bound by per-token overhead and gathering 8 of 256 experts, not by bytes. The prefill is the honest price: 38–41 tok/s, about 13 minutes for 31k tokens.</li>
+<li><strong>On the card, context costs twice.</strong> Three probes at a fixed 4k context separate the causes: the expert cache is worth <strong>26%</strong> (46.3 → 36.6 tok/s with <code>--moe-cache-mib 0</code>), the KV location is worth <strong>41%</strong> (46.3 → 27.3 with the KV in RAM), and both together <strong>48%</strong> (→ 23.9). A 640 MiB allocation instead of 80 MiB costs another 36% at 32k. The reason is that <code>--no-kv-offload</code> turns &quot;free the VRAM&quot; into &quot;stream the cache over PCIe every token&quot; — implied bandwidth is 30 GB/s at 1M f16 (680 ms for 20 GiB) — and every MiB of KV is a MiB of experts that now comes from RAM. <strong>Quantising the KV is the fix, not offloading it.</strong></li>
+</ul>
+<p>So past roughly 300k tokens on an 8 GB card, <strong>the CPU-only run is faster</strong> — 3.2× at 200k f16, 5.0× at 500k f16, 10.1× at 1M f16 — and below that the card still leads by 1.7–2.6×. What Jynuu&#39;s default does with this today: default context 32,768, f16 KV, GPU if one is present. On this machine that lands in the ~30 tok/s row. What it does not yet do is the part the six gaps describe — let you quantise the KV, request past 256k, or hand long contexts to the CPU.</p>
+<p>The full tables, flags and raw runs are in <a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> and analysed in detail in the <a href="qwen4-35b-a3b-deep-dive.html#measured-on-an-rtx-4060">Qwen4 deep dive</a>.</p>
+<h2 id="installing-and-running">Installing and running</h2>
+<p><strong>Windows.</strong> Run the setup and launch &quot;Jynuu CPU&quot; or &quot;Jynuu CUDA&quot;. On first launch the window downloads the model (about 33 GB), or you place the two GGUF shards in <code>models\</code> beside the executable. The CPU installer is self-contained: the CPU runtime is inside it. The CUDA installer is self-contained too — no separate CUDA toolkit install.</p>
+<p><strong>Linux.</strong> The <code>.deb</code>/<code>.rpm</code>/AppImage carry the window and the UI. <code>llama-server</code> must be on <code>PATH</code> or in <code>bin/</code> beside the installed binary — the Linux packages do not bundle it. From a checkout, <code>./launch.sh</code> does the whole first run: checks prerequisites (and prints the apt/dnf/pacman line when WebKitGTK is missing), fetches <code>llama-server</code>, asks before downloading the model, builds the UI and opens the window. <code>./launch.sh browser</code> needs none of Tauri&#39;s Linux prerequisites.</p>
+<p><strong>Launch modes</strong> combine, on both platforms:</p>
+<pre><code class="language-bat">launch.bat                :: the Jynuu desktop window
+launch.bat browser        :: the UI in the default browser
+launch.bat mock           :: canned answers; no model or runtime needed
+launch.bat cpu            :: CPU and RAM only (fetches a CPU-only llama-server into .\bin-cpu)
+launch.bat port 8742      :: browser port (the desktop window picks its own)
+launch.bat noopen         :: with browser, start without opening a page
+</code></pre>
+<p><strong>Environment.</strong> Every variable is <code>JYNUU_*</code>; the ones that matter day to day:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>JYNUU_PORT</code></td>
+<td><code>8731</code></td>
+<td>Server port (the desktop window picks its own)</td>
+</tr>
+<tr>
+<td><code>JYNUU_HOST</code></td>
+<td><code>127.0.0.1</code></td>
+<td>Bind address</td>
+</tr>
+<tr>
+<td><code>JYNUU_WORKSPACE</code></td>
+<td><code>./agent_workspace</code></td>
+<td>Workspace root</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODELS_DIR</code></td>
+<td><code>./models</code></td>
+<td>Where GGUFs are looked for</td>
+</tr>
+<tr>
+<td><code>JYNUU_DATA_DIR</code></td>
+<td><code>%APPDATA%/jynuu</code> (Linux: data dir)</td>
+<td>Sessions, runs, tasks, workspace memory</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODEL</code></td>
+<td>catalogue model</td>
+<td>Model path override</td>
+</tr>
+<tr>
+<td><code>JYNUU_CONTEXT</code></td>
+<td><code>32768</code></td>
+<td>Requested context; clamped at 262,144</td>
+</tr>
+<tr>
+<td><code>JYNUU_GPU_LAYERS</code></td>
+<td><code>99</code></td>
+<td><code>-ngl</code></td>
+</tr>
+<tr>
+<td><code>JYNUU_CPU_ONLY</code></td>
+<td>off</td>
+<td>Force CPU and RAM only</td>
+</tr>
+<tr>
+<td><code>JYNUU_THREADS</code></td>
+<td>physical cores, capped at 8</td>
+<td><code>-t</code></td>
+</tr>
+<tr>
+<td><code>JYNUU_REASONING_EFFORT</code></td>
+<td><code>xhigh</code></td>
+<td>Default thinking level</td>
+</tr>
+<tr>
+<td><code>JYNUU_DRAFT_MODEL</code></td>
+<td>—</td>
+<td>Speculative draft model</td>
+</tr>
+<tr>
+<td><code>JYNUU_MOCK_MODEL</code></td>
+<td>off</td>
+<td>Canned answers; real loop and tools, no GGUF</td>
+</tr>
+<tr>
+<td><code>JYNUU_ALLOW_ANY_MODEL</code></td>
+<td>off</td>
+<td>Bypass the catalogue gate for a GGUF</td>
+</tr>
+<tr>
+<td><code>JYNUU_MAX_CALLS_PER_TURN</code></td>
+<td>unlimited</td>
+<td>Call ceiling per turn</td>
+</tr>
+<tr>
+<td><code>JYNUU_TURN_WALL_CLOCK_SECS</code></td>
+<td>unlimited</td>
+<td>Wall-clock ceiling per turn</td>
+</tr>
+<tr>
+<td><code>JYNUU_FEEDBACK_REPO</code></td>
+<td><code>GGUFloader/jynuu</code></td>
+<td>Where the feedback modal posts</td>
+</tr>
+<tr>
+<td><code>JYNUU_LLAMA_SERVER</code></td>
+<td>bundled/<code>bin</code></td>
+<td>Explicit engine binary</td>
+</tr>
+<tr>
+<td><code>JYNUU_SOFFICE</code></td>
+<td><code>PATH</code> / usual install</td>
+<td>LibreOffice path for <code>render-check</code></td>
+</tr>
+</tbody></table>
+<p>An isolated instance for testing needs no real data directory:</p>
+<pre><code class="language-bash">JYNUU_MOCK_MODEL=1 JYNUU_PORT=8751 JYNUU_DATA_DIR=/tmp/jynuu-check cargo run -p jynuu-api
+</code></pre>
+<p><code>./init.sh</code> is the one check command: workspace tests and check, the wasm check and release UI build when the tools exist, and the native UI tests. A skipped UI step exits 0 by default; <code>JYNUU_REQUIRE_UI=1</code> turns a skip into a failure, so exit 0 means &quot;checked&quot;, not &quot;not installed&quot;.</p>
+<h3 id="the-linux-test-honestly-reported">The Linux test, honestly reported</h3>
+<p>We installed the three Linux packages in WSL (Ubuntu 24.04) and ran the app under WSLg with the existing model on a mounted drive. What worked: the desktop app launched, <code>/api/health</code> answered, <code>/api/version</code> returned <code>linux 0.1.0</code>, and <code>/api/models</code> found <code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code> in the models directory. The CPU <code>llama-server</code> (b13562) started with <code>-ngl 0 --device none --no-kv-offload --no-op-offload --load-mode mmap --lazy-mode on</code>.</p>
+<p>What did not: the model load did not finish within 180 seconds. The reason is the test machine, not the package — the WSL virtual machine had <strong>15 GiB of RAM against a 33 GiB model</strong>, and the process&#39;s resident memory reached 15 GB before the VM ran out. The app, the API, model discovery and engine launch all behaved; the VM was simply too small to hold the weights. On a Linux machine with enough RAM (or a GPU), it is the same engine and the same app as the Windows build.</p>
+<h2 id="what-jynuu-does-not-do-yet">What Jynuu does not do yet</h2>
+<p>Beyond the six runtime gaps above, the honest list of v0.1.0 limits:</p>
+<ul>
+<li><strong>One model in the catalogue.</strong> Qwen4 35B A3B is the only shipped entry; <code>JYNUU_ALLOW_ANY_MODEL</code> lets you point it at another GGUF, but presets, sampling and the thinking profile are tuned for this one.</li>
+<li><strong>No vision.</strong> There is no <code>--mmproj</code> support, so multimodal models — including <a href="muse-glimmer-1-5-deep-dive.html">Muse Glimmer 1.5</a> and Qwen4&#39;s own image input — cannot be used with their encoders.</li>
+<li><strong>Lexical memory only.</strong> Workspace memory is BM25 plus exact matches, by design: no embedding model is loaded beside the engine.</li>
+<li><strong>No background inference.</strong> Semantic notes are off by default and cannot act; compaction is derived from durable records.</li>
+<li><strong>No KV quantisation or custom engine flags.</strong> The engine flag list is fixed; there is no <code>-ctk</code>/<code>-ctv</code> pass-through.</li>
+<li><strong>One model at a time.</strong> <code>ModelManager</code> holds one engine; switching models is a load, not a pool.</li>
+<li><strong>A window and a local API, not a CLI.</strong> The app ships a desktop window and a browser UI over the HTTP/WebSocket API; no command-line client is packaged.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>If you need…</th>
+<th>Pick</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>One small installer that runs a capable local model and does agent work in a folder, including Office files</td>
+<td><strong>Jynuu</strong> — 27.5 MiB Windows CPU installer, 13.9 MiB Linux packages</td>
+</tr>
+<tr>
+<td>A catalogue of many models, tags and sizes, run from a terminal</td>
+<td><strong>Ollama</strong> or <code>llama.cpp</code> directly</td>
+</tr>
+<tr>
+<td>The fastest long context on an 8 GB card today</td>
+<td>CPU-only <code>llama-server</code> with <code>q4_0</code> KV — for now outside Jynuu&#39;s UI (see the six gaps)</td>
+</tr>
+<tr>
+<td>Frontier benchmark scores</td>
+<td>A hosted API; Jynuu runs a 35B-class model locally</td>
+</tr>
+<tr>
+<td>Vision or multimodal input</td>
+<td>A stack with <code>mmproj</code> support; not Jynuu 0.1.0</td>
+</tr>
+</tbody></table>
+<h2 id="frequently-asked-questions">Frequently asked questions</h2>
+<h3 id="is-jynuu-really-275-mb-and-what-is-inside-the-installer">Is Jynuu really 27.5 MB, and what is inside the installer?</h3>
+<p>Yes. The Windows CPU installer is 28,862,341 bytes, which is 27.5 MiB (28.9 MB in decimal units). It contains the compiled app, the Leptos interface, and the complete CPU <code>llama-server</code> runtime under <code>bin-cpu\</code>. The Linux <code>.deb</code> and <code>.rpm</code> are 13.9 MiB (14.5 MB) because they carry the desktop binary and UI but not the engine; the AppImage is 87.6 MiB; the Windows CUDA installer is 414.6 MiB because it bundles the CUDA 12 runtime. The model — 32.77 GiB — is never bundled.</p>
+<h3 id="does-jynuu-need-python-node-or-ollama-installed">Does Jynuu need Python, Node or Ollama installed?</h3>
+<p>No. There is no Python interpreter, no <code>pip</code> package and no <code>llama-cpp-python</code>; a test (<code>registry::tests::nothing_shipped_needs_a_python_interpreter</code>) fails the build if anything shipped needs Python. The interface is Rust compiled to WebAssembly, so no Node runtime is installed either — <code>trunk</code> is a build-time tool only. Ollama is not required: Jynuu supervises its own stock <code>llama-server</code> child, bundled with the Windows installers or fetched by <code>launch.sh</code> on Linux.</p>
+<h3 id="can-i-use-a-different-gguf-model-with-jynuu">Can I use a different GGUF model with Jynuu?</h3>
+<p>Only through an explicit override. The catalogue ships one model — Qwen4 35B A3B <code>UD-Q4_K_M</code> in two shards — and the gate refuses any shard but the first and any model with a missing file. <code>JYNUU_ALLOW_ANY_MODEL=1</code> bypasses the catalogue check so you can point it at another GGUF, but presets, sampling and the thinking profile are tuned for the shipped model, and multimodal models will not work because there is no <code>--mmproj</code> support.</p>
+<h3 id="when-does-jynuu-ask-for-approval-before-acting">When does Jynuu ask for approval before acting?</h3>
+<p>Reads and edits inside the workspace run without a card; <code>shell</code>, mutating <code>git</code> and deletions ask first, and the card carries a diff preview of what the call would change. <code>delete_file</code> always asks, because a deletion has no diff to read, and it backs the file into <code>_backups/</code> first so <code>restore_file</code> can undo it. One exception is chosen per message: <code>full_access</code> lets commands and deletions in this folder run unasked for that turn, is shown in red while on, and resets on a folder change. Every path is resolved against the workspace root and escapes are refused.</p>
+<h3 id="can-jynuu-create-docx-xlsx-and-pptx-files-without-microsoft-office">Can Jynuu create .docx, .xlsx and .pptx files without Microsoft Office?</h3>
+<p>Yes. The <code>jynuu-office</code> crate writes OOXML packages and PDF directly in Rust with no third-party document library and no Office or LibreOffice install. Each package is validated the way a viewer would validate it, and the functional verification step reopens <code>.docx</code>, <code>.xlsx</code> and <code>.pptx</code> as their own format; PDF export is available for documents and workbooks the app wrote (decks are refused). LibreOffice is optional and used only by the separate <code>render-check</code> script to confirm a viewer can draw the result.</p>
+<h3 id="does-jynuu-send-anything-to-the-internet">Does Jynuu send anything to the internet?</h3>
+<p>The app runs locally and has no telemetry. It uses the network only for the model download, the engine fetch on Linux, the optional feedback modal that posts to the <code>GGUFloader/jynuu</code> repository, and when the agent calls the <code>webfetch</code> or <code>websearch</code> tools — which are on by default and can be switched off per workspace in Settings. Conversations, plans, runs and workspace memory are stored on your own disk.</p>
+<h3 id="does-jynuu-run-on-linux-and-without-a-gpu">Does Jynuu run on Linux and without a GPU?</h3>
+<p>Yes to both. Linux x64 is supported with <code>.deb</code>, <code>.rpm</code> and AppImage packages (the desktop window needs WebKitGTK; the browser UI needs no Tauri prerequisites), and <code>launch.bat cpu</code> / <code>./launch.sh cpu</code> runs CPU and RAM only with a CPU <code>llama-server</code> and no GPU at all. On the reference i5-13400, CPU-only decode holds about 15 tok/s from 4k to 1M context, and it beats the 8 GB GPU past roughly 300k tokens. Note that the Windows installers do not run on Linux, and the Linux packages do not bundle <code>llama-server</code>.</p>
+<h2 id="the-verdict">The verdict</h2>
+<p>Jynuu is an argument about where the weight of a local AI stack should sit. The runner, the agent, the sandbox, the document writers and the UI add up to <strong>27.5 MiB</strong> — small enough that it is a rounding error next to the 32.77 GiB model it exists to run. It gets there by refusing the usual heavy parts: no bundled browser, no Python, no Node, no fork of llama.cpp, no third-party Office library.</p>
+<p>The engineering that stands out is not the size itself but the discipline behind the loop. A model-led loop with one constrained action per step, four gates on every tool, acceptance probes the model cannot author, a report computed from the plan&#39;s own steps, rollback after three regressions, and a context budget that is packed, scoped and folded rather than truncated — that is what makes a 35B model at 30 tok/s usable for real work instead of a demo. The Office writers, validating their own OOXML and reopening it as its own format, are the clearest example of the same idea: the app checks its own work.</p>
+<p>It is also not finished, and it says so. The 256k clamp, the missing KV quantisation flags, the 2.4×-too-high KV constant, the missing RAM fallback, the GPU preference that is wrong past 300k and the CPU-only drafting regression are all written down, measured, in <code>BENCHMARKS.md</code>. One model is in the catalogue and there is no vision yet. If you want a small, fast, local agent for Qwen4 35B A3B that writes real documents and works in a folder you choose, it is a <a href="../index.html#download">27.5 MB download</a> — and the <a href="../docs/index.html">documentation</a> covers installation, hardware and the model catalogue in full.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://github.com/GGUFloader/jynuu">Jynuu on GitHub</a> — the source tree at v0.1.0 (MIT).</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/README.md"><code>README.md</code></a> — positioning, quick start, requirements, sampling, environment variables, packaging.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/ARCHITECTURE.md"><code>docs/ARCHITECTURE.md</code></a> — crates, processes, storage, HTTP API, environment, catalogue.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/AGENT.md"><code>docs/AGENT.md</code></a> — the turn loop, tools and gates, presets, context, bounds, rollback, durable tasks, workspace memory.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/UI.md"><code>docs/UI.md</code></a> — the window, design tokens, components, responsive rules, build and test.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/PROTOCOL.md"><code>docs/PROTOCOL.md</code></a> — the WebSocket and HTTP contract and the core types.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/DEVELOPMENT.md"><code>docs/DEVELOPMENT.md</code></a> — requirements, scripts, checks, packaging, benchmark binaries.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/AGENTS.md"><code>AGENTS.md</code></a> — the context-budget caps table and the rules that are tested.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md"><code>BENCHMARKS.md</code></a> — the measured tables, flags and the six documented gaps.</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/docs/releases/v0.1.0-cpu.md"><code>docs/releases/v0.1.0-cpu.md</code></a> — the CPU release notes and SHA-256 of the installer.</li>
+<li><a href="https://jynuu.github.io/#download">Jynuu download page</a> and <a href="../docs/index.html">documentation on this site</a>.</li>
+</ul>
+<p>Related on this site: <a href="why-one-27.5mb-app.html">Why we built Jynuu — a model runner and a coworker in one 27.5 MB app</a>, <a href="qwen4-35b-a3b-deep-dive.html">Qwen4 35B A3B deep dive</a> and <a href="muse-glimmer-1-5-deep-dive.html">Muse Glimmer 1.5 deep dive</a>.</p>
+
+        <p class="post-tags"><span>#jynuu</span><span>#rust</span><span>#local-ai</span><span>#agents</span><span>#architecture</span><span>#leptos</span><span>#tauri</span><span>#ooxml</span></p>
+    </article>
+    <p class="post-back"><a href="index.html">← All posts</a></p>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="index.html">Blog</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
