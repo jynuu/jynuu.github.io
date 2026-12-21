@@ -15,6 +15,30 @@
 }
 .blog-head .lead { margin: 0; }
 
+/* Justified body copy: every line ends on the same straight right edge. */
+.blog-desc,
+.blog-head .lead,
+.post .doc p,
+.post .doc li,
+.post .doc blockquote {
+  text-align: justify;
+  text-justify: inter-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.post .doc h1,
+.post .doc h2,
+.post .doc h3,
+.post .doc h4,
+.post .doc pre,
+.post .doc table,
+.post .doc th,
+.post .doc td {
+  text-align: left;
+  hyphens: manual;
+}
+
 .blog-list { display: flex; flex-direction: column; gap: 16px; }
 .blog-card {
   background: var(--bg-raised);
