@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Security" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html" class="active" aria-current="page">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="security-policy">Security Policy</h1>
+<h2 id="supported-versions">Supported Versions</h2>
+<p>Jynuu is at <code>0.1.x</code> and ships from this repository&#39;s <code>main</code> branch. Security
+fixes are made on <code>main</code>; older builds are not maintained separately.</p>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0.1.x</td>
+<td>Yes</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="reporting-a-vulnerability">Reporting a Vulnerability</h2>
+<p>If you discover a security vulnerability in Jynuu, please report it responsibly:</p>
+<ul>
+<li><strong>Send your report to:</strong> <a href="mailto:hussainnazary475@gmail.com">hussainnazary475@gmail.com</a></li>
+<li><strong>Expected response time:</strong> within 3 business days we will acknowledge your
+report.</li>
+<li><strong>Process:</strong><ul>
+<li>We will assess and validate the vulnerability.</li>
+<li>If confirmed, a fix will be prioritized and released as soon as possible.</li>
+<li>We will keep you updated on the progress until the issue is resolved.</li>
+</ul>
+</li>
+<li><strong>Public disclosure:</strong> we ask reporters to keep the vulnerability
+confidential until a fix is released.</li>
+</ul>
+<p>Thank you for helping us keep Jynuu safe.</p>
+<hr>
+<h2 id="scope-notes">Scope notes</h2>
+<p>Jynuu is local-first: the server binds <code>127.0.0.1</code> by default, the model runs
+as a local child process, and the agent&#39;s file tools resolve every path against
+the workspace root. The parts most worth a careful read in a report are:</p>
+<ul>
+<li>path resolution and the sandbox (<code>crates/jynuu-agent/src/tools/sandbox.rs</code>);</li>
+<li>the approval gate and <code>full_access</code> (<code>crates/jynuu-agent/src/lib.rs</code>,
+<code>crates/jynuu-api/src/ws.rs</code>);</li>
+<li>workspace memory extraction, which excludes secret-bearing names and
+private-key bodies (<code>crates/jynuu-agent/src/workspace_memory/extract.rs</code>);</li>
+<li>feedback submission, which can post to GitHub when <code>JYNUU_FEEDBACK_TOKEN</code> is
+set (<code>crates/jynuu-api/src/feedback.rs</code>).</li>
+</ul>
+<h2 id="additional-resources">Additional Resources</h2>
+<ul>
+<li><a href="https://docs.github.com/en/code-security">GitHub Security Best Practices</a></li>
+<li><a href="https://www.mozilla.org/en-US/security/bug-bounty/">Responsible Disclosure Guidelines</a></li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="agents.html"><span>Previous</span><strong>AGENTS.md guide</strong></a><a class="doc-pager-link next" href="code-of-conduct.html"><span>Next</span><strong>Code of conduct</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

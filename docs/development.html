@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Development — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Development" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html" class="active" aria-current="page">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="development">Development</h1>
+<p>How to get Jynuu running from a checkout, what to run before calling a change
+done, and how the benchmark and evaluation tools work.</p>
+<h2 id="requirements">Requirements</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Rust</td>
+<td>1.85 or newer (<code>rust-toolchain.toml</code> pins the channel)</td>
+</tr>
+<tr>
+<td>wasm target</td>
+<td><code>rustup target add wasm32-unknown-unknown</code></td>
+</tr>
+<tr>
+<td>trunk</td>
+<td><code>cargo install trunk --locked</code></td>
+</tr>
+<tr>
+<td>Tauri CLI</td>
+<td><code>cargo install tauri-cli --version &quot;^2&quot; --locked</code> — packaging only; <code>scripts/dev.ps1 -Desktop</code> builds the window without it</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>Qwen4 35B A3B <code>UD-Q4_K_M</code>, two shards (~33 GB); <code>scripts/fetch-model</code> downloads it resumably</td>
+</tr>
+<tr>
+<td>Runtime</td>
+<td>stock <code>llama-server</code> from a recent llama.cpp build; <code>scripts/fetch-llama-server</code> fetches one</td>
+</tr>
+<tr>
+<td>Desktop on Linux</td>
+<td><code>libwebkit2gtk-4.1-dev</code>, <code>libgtk-3-dev</code>, <code>libxdo-dev</code>, <code>libayatana-appindicator3-dev</code>, <code>librsvg2-dev</code> (Tauri&#39;s Linux prerequisites; the browser version needs none)</td>
+</tr>
+</tbody></table>
+<p>There is no Python anywhere in the build: no interpreter, no <code>pip</code> package, no
+<code>llama-cpp-python</code>. The backend, the agent, the document writers and the UI are
+all Rust, and the model runs in a native <code>llama-server</code> child. A test
+(<code>registry::tests::nothing_shipped_needs_a_python_interpreter</code>) keeps a tool
+from quietly reintroducing one.</p>
+<h2 id="quick-start">Quick start</h2>
+<p>On Windows, <code>launch.bat</code> does the whole first run in one double-click: it
+installs a missing wasm target or <code>trunk</code>, fetches <code>llama-server</code>, asks before
+downloading the model, builds the UI, and opens the app.</p>
+<pre><code class="language-bat">launch.bat                :: the Jynuu desktop window
+launch.bat browser        :: the UI in the default browser
+launch.bat mock           :: canned answers; no model or runtime needed
+launch.bat cpu            :: CPU and RAM only (fetches a CPU-only llama-server into .\bin-cpu)
+launch.bat port 8742      :: browser port (the desktop window picks its own)
+launch.bat noopen         :: with browser, start without opening a page
+</code></pre>
+<p>Modes combine: <code>launch.bat cpu browser</code>.</p>
+<p>On Linux, <code>launch.sh</code> is the same first run:</p>
+<pre><code class="language-sh">./launch.sh               # the Jynuu desktop window
+./launch.sh browser       # the UI in the default browser
+./launch.sh mock          # canned answers; no model or runtime needed
+./launch.sh cpu           # CPU and RAM only (fetches a CPU-only llama-server into ./bin-cpu)
+./launch.sh port 8742     # browser port (the desktop window picks its own)
+./launch.sh noopen        # with browser, start without opening a page
+</code></pre>
+<p>Modes combine: <code>./launch.sh cpu browser</code>. Before the desktop window builds, the
+launcher checks <code>pkg-config</code> for <code>webkit2gtk-4.1</code> and <code>gtk+-3.0</code> and prints the
+apt/dnf/pacman install line when they are missing; <code>./launch.sh browser</code> needs
+none of them.</p>
+<p>The long way:</p>
+<pre><code class="language-powershell"># 1. Runtime: stock llama-server into .\bin (pass -Cpu for a CPU-only build)
+.\scripts\fetch-llama-server.ps1
+
+# 2. Model: resumable download into .\models
+.\scripts\fetch-model.ps1
+
+# 3. Build the UI and serve it from the backend on :8731
+.\scripts\dev.ps1
+
+# Desktop window (builds the binary; no Tauri CLI needed)
+.\scripts\dev.ps1 -Desktop
+
+# No model on this machine: canned answers, real UI
+.\scripts\dev.ps1 -Mock
+
+# CPU only
+.\scripts\cpu-only.ps1
+</code></pre>
+<p><code>scripts/setup.ps1</code> runs the fetch steps in order and is safe to re-run. On
+macOS and Linux the same scripts exist as <code>.sh</code>:</p>
+<pre><code class="language-sh"># 1. Runtime: stock llama-server into ./bin. Linux picks the Vulkan build when
+#    the machine has a Vulkan loader + ICD, otherwise the CPU build.
+./scripts/fetch-llama-server.sh            # --cpu, --cuda, --asset NAME, --dest DIR
+
+# 2. Model: resumable download into ./models
+./scripts/fetch-model.sh                   # --force re-downloads a present shard
+
+# 3. Build the UI and serve it from the backend on :8731
+./scripts/dev.sh
+
+# Desktop window (builds the binary; no Tauri CLI needed)
+./scripts/dev.sh --desktop
+
+# No model on this machine: canned answers, real UI
+./scripts/dev.sh --mock
+
+# CPU only
+./scripts/cpu-only.sh
+
+# Everything in one go (tools, wasm-opt, runtime, model)
+./scripts/setup.sh
+</code></pre>
+<p>Linux tarballs for llama.cpp ship <code>llama-server</code> beside its shared libraries;
+<code>fetch-llama-server.sh</code> keeps the folder together in <code>./bin</code> (the binary finds
+the libraries through its <code>$ORIGIN</code> runpath). <code>--cuda</code> also fetches the matching
+<code>cudart</code> package. The build tags (<code>bNNNNN</code>) come from the public release feed
+because GitHub&#39;s <code>/releases/latest</code> now points at a version release with no
+binaries.</p>
+<p>To run an isolated instance without touching your real data directory:</p>
+<pre><code class="language-bash">JYNUU_MOCK_MODEL=1 JYNUU_PORT=8751 JYNUU_DATA_DIR=/tmp/jynuu-check cargo run -p jynuu-api
+</code></pre>
+<h2 id="checks">Checks</h2>
+<p><code>./init.sh</code> is the one command: it runs <code>cargo test --workspace</code>,
+<code>cargo check --workspace</code>, the wasm check and release UI build when the tools
+are installed, and the native UI tests. A skipped UI step exits 0 by default;
+set <code>JYNUU_REQUIRE_UI=1</code> to make a skip a failure.</p>
+<pre><code class="language-bash">./init.sh
+</code></pre>
+<p>The individual commands:</p>
+<pre><code class="language-powershell">cargo test --workspace
+cargo check --workspace
+cargo check --workspace --all-targets
+cd ui; cargo check --target wasm32-unknown-unknown
+cd ui; cargo test                         # native: reducer and markdown rules
+cd ui; trunk build --release
+.\scripts\render-check.ps1 -Path .\agent_workspace   # optional: needs LibreOffice
+./scripts/render-check.sh agent_workspace            # same check on Linux/macOS
+</code></pre>
+<ul>
+<li><strong>Tests are headless</strong>: no model, no network, no UI. <code>JYNUU_MOCK_MODEL=1</code>
+exercises the real loop and tools without a GGUF.</li>
+<li><strong><code>render-check.ps1</code></strong> converts every Office file in a folder with
+LibreOffice and fails on an empty one; without LibreOffice it prints a skip
+and exits 0. Package validation proves a file is self-consistent, not that a
+viewer draws it.</li>
+<li><strong>UI</strong>: <code>cargo test</code> in <code>ui/</code> runs natively because the reducer and markdown
+rules are plain functions; it needs neither a browser nor a wasm runtime.</li>
+</ul>
+<h2 id="linux-packages-github-actions">Linux packages (GitHub Actions)</h2>
+<p><code>.github/workflows/release.yml</code> builds the Linux desktop bundles on GitHub&#39;s
+runners, so no local machine with WebKitGTK is needed. It runs on
+<code>workflow_dispatch</code> (Actions -&gt; Linux packages -&gt; Run workflow) and on <code>v*</code>
+tags:</p>
+<ol>
+<li>Installs Tauri&#39;s Linux prerequisites plus <code>patchelf</code> and <code>libfuse2</code> (the
+AppImage tools).</li>
+<li>Installs <code>trunk</code> (pinned 0.22.2) and <code>tauri-cli</code> (<code>^2</code>), both cached in
+<code>~/.cargo/bin</code>, then builds the release UI.</li>
+<li>Runs <code>cargo tauri build</code>, which uses <code>&quot;targets&quot;: &quot;all&quot;</code> from
+<code>src-tauri/tauri.conf.json</code> to produce <code>.deb</code>, <code>.rpm</code> and <code>.AppImage</code> under
+<code>target/release/bundle/</code>.</li>
+<li>Uploads them as the <code>jynuu-linux-x64</code> artifact; a <code>v*</code> tag also creates the
+GitHub Release when missing and attaches the files with <code>gh</code>.</li>
+</ol>
+<p>The bundles carry <code>ui/dist</code> as a Tauri resource (<code>bundle.resources</code> maps
+<code>../ui/dist/</code> to <code>ui/dist/</code>). The desktop shell falls back to the resource
+directory, then to <code>ui/dist</code> next to its own executable, when the working
+directory has no <code>ui/dist</code>, so an installed window serves the app instead of
+the missing-UI page; <code>JYNUU_UI_DIST</code> stays the explicit override. Weights and
+<code>llama-server</code> are not bundled: the window downloads the model, and
+<code>llama-server</code> must be on <code>PATH</code> or in <code>bin/</code> beside the installed binary
+(<code>launch.sh</code> fetches it for a checkout).</p>
+<h2 id="desktop-installers-cpu-and-cuda">Desktop installers: CPU and CUDA</h2>
+<p><code>scripts/package-desktop.ps1</code> builds two full Windows installers (NSIS
+<code>.exe</code> setups) into <code>dist/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Cargo feature</th>
+<th>Product / identifier</th>
+<th>Bundled runtime</th>
+<th>Runtime folder lookup</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CPU</td>
+<td><code>cpu-only</code></td>
+<td>Jynuu CPU / <code>com.jynuu.desktop.cpu</code></td>
+<td><code>bin-cpu/</code> (complete CPU <code>llama-server</code> runtime)</td>
+<td><code>bin-cpu</code> only; CPU-only mode compiled in (<code>CPU_ONLY_BUILD</code>)</td>
+</tr>
+<tr>
+<td>CUDA</td>
+<td><code>gpu-cuda</code></td>
+<td>Jynuu CUDA / <code>com.jynuu.desktop.cuda</code></td>
+<td><code>bin-cuda/</code> (complete CUDA 12 <code>llama-server</code> runtime: <code>ggml-cuda.dll</code>, cudart, cuBLAS, cuBLASLt)</td>
+<td><code>bin-cuda</code> only</td>
+</tr>
+</tbody></table>
+<p>Each variant has its own Tauri config (<code>src-tauri/tauri.{cpu,cuda}.conf.json</code>)
+with its own product name and identifier, so the two installers sit side by
+side instead of replacing each other. <code>BUILD_VARIANT</code> in
+<code>crates/jynuu-core/src/config.rs</code> compiles the runtime choice and window title
+in; <code>runtime_dirs</code> in <code>crates/jynuu-llm/src/llama_server.rs</code> is the one place
+that decides which bundled folder is tried. The default (no feature) build is
+the universal GPU build used from a checkout: NVIDIA -&gt; <code>bin-cuda</code> then
+<code>bin-vulkan</code>, AMD -&gt; <code>bin-rocm</code> then <code>bin-vulkan</code>, anything else -&gt;
+<code>bin-vulkan</code>, with the checkout&#39;s <code>bin/</code> as the fallback.</p>
+<p>Both installers carry everything the engine needs to run a model; there is no
+runtime download or separate CUDA toolkit install after setup. The model is not
+bundled: on first launch the window downloads Qwen4 35B A3B (about 33 GB) or
+finds it in <code>models/</code> beside the executable. Output is
+<code>dist/Jynuu-&lt;version&gt;-&lt;CPU|CUDA&gt;-&lt;arch&gt;-setup.exe</code> plus <code>SHA256SUMS.txt</code>.
+The script needs the Tauri CLI (<code>cargo install tauri-cli --version &quot;^2&quot; --locked</code>)
+and <code>trunk</code>; <code>bin-*</code> runtimes are cached in the checkout and reused unless
+<code>-Force</code> is passed.</p>
+<pre><code class="language-powershell">.\scripts\package-desktop.ps1                 # both installers
+.\scripts\package-desktop.ps1 -Variant cpu    # CPU setup only
+.\scripts\package-desktop.ps1 -Variant cuda   # CUDA setup only
+.\scripts\package-desktop.ps1 -SkipRuntime    # reuse cached bin-* runtimes
+</code></pre>
+<p><code>scripts/package-desktop.sh</code> builds the same two variants as portable
+folders (and zips) on Linux without the Tauri CLI:</p>
+<pre><code class="language-sh">./scripts/package-desktop.sh                  # both variants
+./scripts/package-desktop.sh --variant cpu    # CPU-only only
+./scripts/package-desktop.sh --variant cuda   # CUDA only
+</code></pre>
+<p>The runtime fetch scripts take an explicit backend:
+<code>fetch-llama-server.ps1 -Cpu|-Cuda|-Vulkan|-Rocm</code> and
+<code>fetch-llama-server.sh --cpu|--cuda|--vulkan|--rocm</code> (plus <code>--asset NAME</code>,
+<code>--dest DIR</code>). The CUDA build also downloads its matching <code>cudart</code> package.</p>
+<h2 id="benchmarks-and-evaluation-binaries">Benchmarks and evaluation binaries</h2>
+<p>All live under <code>crates/jynuu-agent/src/bin/</code> (plus one in <code>jynuu-llm</code>). Run
+them with <code>cargo run -p jynuu-agent --bin &lt;name&gt; -- &lt;args&gt;</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Binary</th>
+<th>What it measures</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>eval</code></td>
+<td>Full agent evaluation: each task runs against a fresh fixture workspace through the real agent (mock or real engine), then checks the answer, the plan steps and the files on disk. Office outputs must also pass the package validator. <code>--engine mock|real</code>, <code>--set ability|regression</code>, <code>--effort low|…</code>, <code>--only &lt;id&gt;</code>, <code>--out &lt;file&gt;</code>, <code>--list</code>, <code>--lint</code> (check the checkers, run nothing), <code>--lint-derived</code></td>
+</tr>
+<tr>
+<td><code>bench</code></td>
+<td>A turn benchmark: how many model calls a turn makes and how much each thinks. <code>--engine mock|real</code>, <code>--only s1,s2</code>, <code>--out &lt;file&gt;</code></td>
+</tr>
+<tr>
+<td><code>suite</code></td>
+<td>Runs real benchmark cases against a local model and scores them from outside the agent; <code>--cases benchmarks</code>, <code>--engine mock|real</code>, <code>--model &lt;id&gt;</code>, <code>--repeat N</code>, <code>--baseline a.json --candidate b.json</code>. Results go to <code>bench-results/&lt;run&gt;.json</code> and <code>.csv</code>, never overwriting an earlier run</td>
+</tr>
+<tr>
+<td><code>task-bench</code></td>
+<td>Sequential vs bounded-concurrent execution over real tool calls (<code>workers: 1</code> vs <code>4</code>, after warm-up, median). Reports no speed-up where work is sequential</td>
+</tr>
+<tr>
+<td><code>task-crash</code></td>
+<td>A process that aborts mid-job on purpose, driven by <code>tests/crash.rs</code>, to test what the task store recovers</td>
+</tr>
+<tr>
+<td><code>plan_probe</code> (in <code>jynuu-llm</code>)</td>
+<td>Reads this machine and a GGUF, prints what the resource planner decides (<code>plan_probe -- &lt;model.gguf&gt; [resident-GiB]</code>)</td>
+</tr>
+</tbody></table>
+<p>A benchmark number is worth what produced it: <code>eval</code> refuses a stale binary
+(<code>--allow-stale</code>) or an impossible checker (<code>--allow-impossible</code>), and a result
+carries the commit, dirty files, model and build time. Measured context and
+throughput numbers for the reference machine are in
+<a href="benchmarks.html">BENCHMARKS.md</a> and <a href="benchmarks-directory.html">benchmarks/</a>.</p>
+<h2 id="scripts">Scripts</h2>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>../launch.bat</code> / <code>../launch.sh</code></td>
+<td>One-command first run on Windows / Linux: prerequisites, wasm target, trunk, runtime, model prompt, UI build, window or browser</td>
+</tr>
+<tr>
+<td><code>dev.ps1</code> / <code>dev.sh</code></td>
+<td>Build the UI and serve; <code>-Watch</code> / <code>--watch</code> runs trunk beside the backend; <code>-Mock</code>, <code>-Desktop</code>, <code>-Port</code> / <code>--port</code></td>
+</tr>
+<tr>
+<td><code>cpu-only.ps1</code> / <code>cpu-only.sh</code></td>
+<td>CPU and RAM only: a CPU <code>llama-server</code> in <code>bin-cpu</code>, <code>JYNUU_CPU_ONLY=1</code>, <code>--device none</code>; <code>-Threads</code>, <code>-Mock</code>, <code>-Desktop</code> / <code>--watch</code></td>
+</tr>
+<tr>
+<td><code>package-desktop.ps1</code></td>
+<td>Builds the two Windows NSIS setup executables into <code>dist/</code>: CPU (<code>--features cpu-only</code>, complete <code>bin-cpu</code> runtime) and CUDA (<code>gpu-cuda</code>, complete <code>bin-cuda</code> runtime with CUDA libs); <code>-Variant</code>, <code>-SkipRuntime</code>, <code>-Force</code></td>
+</tr>
+<tr>
+<td><code>package-desktop.sh</code></td>
+<td>Same two variants as portable folders/zips on Linux (no Tauri CLI); <code>--variant</code>, <code>--skip-runtime</code>, <code>--no-zip</code>, <code>--force</code></td>
+</tr>
+<tr>
+<td><code>fetch-llama-server.ps1</code> / <code>.sh</code></td>
+<td>Download a stock <code>llama-server</code>; refuses builds too old to load the catalogue model; <code>-Cpu</code> / <code>-Cuda</code> / <code>-Vulkan</code> / <code>-Rocm</code> (Linux: <code>--cpu</code>, <code>--cuda</code>, <code>--vulkan</code>, <code>--rocm</code>), <code>--asset</code>, <code>-Version</code> / <code>--version</code>, <code>--dest</code></td>
+</tr>
+<tr>
+<td><code>fetch-model.ps1</code> / <code>.sh</code></td>
+<td>Resumable model download into <code>models/</code>; each file written as <code>.part</code> and renamed when complete; <code>--force</code></td>
+</tr>
+<tr>
+<td><code>fetch-wasm-opt.ps1</code> / <code>.sh</code></td>
+<td>Seed trunk&#39;s <code>wasm-opt</code> cache with a resumable download (trunk&#39;s own download times out on slow links)</td>
+</tr>
+<tr>
+<td><code>setup.ps1</code> / <code>setup.sh</code></td>
+<td>Run every fetch step in order; <code>-Force</code> / <code>--force</code> re-downloads</td>
+</tr>
+<tr>
+<td><code>render-check.ps1</code> / <code>.sh</code></td>
+<td>Render Office files with LibreOffice and fail on an empty one</td>
+</tr>
+<tr>
+<td><code>open-ui.ps1</code> / <code>open-ui.sh</code></td>
+<td>Open the browser once <code>/api/health</code> answers (used by the launchers)</td>
+</tr>
+<tr>
+<td><code>long-context-bench.ps1</code>, <code>prepare-context-documents.ps1</code></td>
+<td>Long-context benchmark fixtures and runs</td>
+</tr>
+<tr>
+<td><code>../init.sh</code></td>
+<td>The verification script</td>
+</tr>
+</tbody></table>
+<h2 id="state-files-a-session-keeps">State files a session keeps</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Owns</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AGENTS.md</code></td>
+<td>The map: context budget caps and the symbol enforcing each, routing by task, rules that are tested</td>
+<td>Under 20,000 characters; change it in the same commit as a cap</td>
+</tr>
+<tr>
+<td><code>progress.md</code></td>
+<td>What the last session did and decided, and what is next</td>
+<td>Under 8,000 characters; keep it current</td>
+</tr>
+<tr>
+<td><code>feature_list.json</code></td>
+<td>One feature per entry with <code>status</code> and a one-line <code>evidence</code></td>
+<td>One <code>in-progress</code> entry at a time</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>The documentation set</td>
+<td>Update the page that describes what you changed</td>
+</tr>
+</tbody></table>
+<p>The workflow <code>AGENTS.md</code> defines: pick the single <code>in-progress</code> entry, make the
+change and its test, run the checks, write the evidence into
+<code>feature_list.json</code>, and rewrite the current state and next steps in
+<code>progress.md</code>.</p>
+<h2 id="conventions">Conventions</h2>
+<ul>
+<li><strong>No Python</strong> in any tool, script, build step or document.</li>
+<li><strong>The caps live in code</strong>: <code>crates/jynuu-core/src/config.rs</code> owns every
+budget; <code>AGENTS.md</code> carries the table. A cap that exists only in a document is
+a comment.</li>
+<li><strong>Prefer a test that states the rule</strong> over a comment that describes it.</li>
+<li><strong>Write in the project&#39;s voice</strong>: plain declarative comments that say why the
+code is shaped this way, not what each line does.</li>
+<li><strong>The protocol is stable</strong>: add variants, do not rename or repurpose them.</li>
+<li><strong>Tools are gated four ways</strong> (defaults, presets, the UI&#39;s <code>active_tools</code>,
+approvals); the registry tests are the reference.</li>
+<li><strong>A deletion is undoable</strong>: <code>delete_file</code> backs the file into <code>_backups</code>
+first.</li>
+<li><strong>Keep dependencies as they are</strong>; add a crate only when the feature needs
+it.</li>
+</ul>
+<h2 id="known-snags">Known snags</h2>
+<ul>
+<li><strong><code>trunk build --release</code> times out downloading <code>wasm-opt</code></strong> on a slow link.
+Run <code>scripts/fetch-wasm-opt.ps1</code> (Windows) or <code>scripts/fetch-wasm-opt.sh</code>
+(Linux/macOS) first; <code>dev.ps1</code> and <code>dev.sh</code> do this on every build.</li>
+<li><strong>Tauri build fails with <code>Access is denied</code> naming an asset hash.</strong> trunk
+leaves <code>.trunk-lock</code> in <code>ui/dist</code>; remove <code>ui/dist/.trunk-lock</code> and rebuild.
+<code>dev.ps1 -Desktop</code> and <code>dev.sh --desktop</code> remove it automatically.</li>
+<li><strong>Desktop build on Linux fails in <code>webkit2gtk-sys</code> / <code>pkg-config</code>.</strong> Install
+Tauri&#39;s Linux prerequisites (<code>libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev</code>); <code>launch.sh</code> and <code>dev.sh --desktop</code> print the distro command when they are missing.</li>
+<li><strong><code>llama-server</code> on Linux starts then dies with a missing <code>.so</code>.</strong> Keep the
+whole folder <code>fetch-llama-server.sh</code> extracted (<code>llama-server</code> plus its
+<code>lib*.so*</code> and symlinks) together in <code>./bin</code>; the binary resolves them from
+its own directory, so copying only the executable is not enough.</li>
+<li><strong><code>cargo check --workspace --all-targets</code> fails in a <code>jynuu-desktop</code> test</strong>
+with <code>Access is denied</code> writing a generated asset: delete
+<code>target/debug/build/jynuu-desktop*</code> and check again.</li>
+<li><strong><code>trunk serve</code> on <code>:5174</code> has no API behind it.</strong> The UI talks to the origin
+that served it, so use the server&#39;s own port (<code>scripts/dev.ps1</code>) to exercise
+the app; watch mode is for styles and markup.</li>
+<li><strong>A release build with a placeholder UI</strong>: the Tauri build script refuses to
+package while <code>ui/dist</code> still holds the placeholder — run
+<code>cd ui &amp;&amp; trunk build --release</code> first.</li>
+</ul>
+<h2 id="where-to-read-next">Where to read next</h2>
+<ul>
+<li><a href="architecture.html">ARCHITECTURE.md</a> — crates, processes, storage, HTTP API, environment</li>
+<li><a href="agent.html">AGENT.md</a> — how a turn runs</li>
+<li><a href="ui.html">UI.md</a> — the window and its styles</li>
+<li><a href="protocol.html">PROTOCOL.md</a> — the wire contract</li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="overview.html"><span>Previous</span><strong>Overview</strong></a><a class="doc-pager-link next" href="architecture.html"><span>Next</span><strong>Architecture</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

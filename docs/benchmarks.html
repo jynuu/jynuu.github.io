@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Benchmarks — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Benchmarks" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html" class="active" aria-current="page">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="context-benchmarks-qwen4-35b-a3b-ud-q4km">Context benchmarks: Qwen4 35B A3B UD-Q4_K_M</h1>
+<p>Two tables, one machine. Every number below was measured, not estimated.</p>
+<h2 id="machine">Machine</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GPU</td>
+<td>RTX 4060, 8188 MiB VRAM</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>31.7 GiB, 2 × 16 GB DDR5-5600 (~89 GB/s peak)</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>i5-13400, 10 physical cores (6P + 4E), 16 threads</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>llama.cpp b12977 (win-cuda-12.4-x64)</td>
+</tr>
+<tr>
+<td>Model</td>
+<td><code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code> (32.77 GiB over two shards)</td>
+</tr>
+<tr>
+<td>Model context</td>
+<td><code>n_ctx_train = 1048576</code> (1M)</td>
+</tr>
+</tbody></table>
+<p>The weights are 32.77 GiB and the machine has 31.7 GiB. <strong>The model does not fit
+in RAM</strong>, on either path. That is not an accident of this test; it is the
+situation the second table describes.</p>
+<h2 id="method">Method</h2>
+<p>Shared by both tables, so the only variables are <strong>context</strong> and <strong>KV type</strong>:</p>
+<pre><code>--load-mode mmap --lazy-mode on -fa on -np 1 --jinja --no-webui
+--spec-type draft-mtp --spec-draft-n-max 2
+</code></pre>
+<ul>
+<li>Each row is 3–4 generations of one fixed prompt, started after the model
+reports loaded. The first generation of a fresh load is always slowest (cold
+page cache), so the range reported is the <strong>warm</strong> runs.</li>
+<li>Decode rate is <code>predicted_per_second</code> from the engine&#39;s own timings.</li>
+<li><strong>All rows in the two main tables are at position ~30</strong> — one short prompt,
+<code>cache_prompt: false</code>. They price what the context <em>allocation</em> costs, not what
+a deep-context attention costs. That distinction turned out to matter more than
+expected; see &quot;What the two tables say&quot;. The one exception is &quot;CPU-only at
+depth&quot;, which prefills 31,201 tokens before measuring.</li>
+</ul>
+<p>KV footprint for f16 is <strong>20,480 bytes/token</strong> — <code>n_head_kv = 2</code>,
+<code>n_embd_head_k/v = 256</code>, KV on 10 of 41 layers — plus a fixed 68 MiB recurrent
+state. q8_0 and q4_0 are derived from that block size (34 and 18 bytes per 32
+elements against f16&#39;s 64).</p>
+<h3 id="gpu-flags">GPU flags</h3>
+<pre><code>-ngl 99 -t 8 -tb 8 --n-cpu-moe 40
+</code></pre>
+<ul>
+<li><code>--moe-cache-mib</code> is set per row to whatever the card has left after the
+weights and the KV cache; <code>0</code> where the KV cache itself consumes the budget.</li>
+<li><code>--no-kv-offload</code> is added only where the row says <strong>RAM</strong>. Without it the
+engine over-commits VRAM and never finishes loading — measured at 200k f16:
+7907 of 8188 MiB used, load never completed.</li>
+</ul>
+<h3 id="cpu-only-flags">CPU-only flags</h3>
+<pre><code>--device none -ngl 0 --no-kv-offload --no-op-offload -t 10 -tb 10
+</code></pre>
+<ul>
+<li><code>--n-cpu-moe</code> and <code>--moe-cache-mib</code> are omitted: with <code>-ngl 0</code> there is no
+device to keep experts out of and no device to cache them into.</li>
+<li><code>-t 10</code> is the physical core count. The E-cores are slower per core and the
+engine does not distinguish them, so all 10 are used.</li>
+</ul>
+<h2 id="gpu-results">GPU results</h2>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>KV type</th>
+<th>KV size</th>
+<th>KV location</th>
+<th>Expert cache</th>
+<th>tok/s (warm runs)</th>
+<th>Best of column</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td>f16</td>
+<td>80 MiB</td>
+<td>GPU</td>
+<td>4096 MiB</td>
+<td>36.1 / 38.9 / 38.4 / 40.5</td>
+<td><strong>40.5</strong></td>
+</tr>
+<tr>
+<td>32k</td>
+<td>f16</td>
+<td>640 MiB</td>
+<td>GPU</td>
+<td>2859 MiB</td>
+<td>28.9 / 30.7 / 30.4</td>
+<td><strong>30.7</strong></td>
+</tr>
+<tr>
+<td>100k</td>
+<td>f16</td>
+<td>1.95 GiB</td>
+<td>GPU</td>
+<td>2048 MiB</td>
+<td>17.0 / 23.6 / 24.8</td>
+<td>24.8</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q8_0</td>
+<td>1.04 GiB</td>
+<td>GPU</td>
+<td>3072 MiB</td>
+<td>25.8 / 30.0 / 28.6 / 30.2</td>
+<td><strong>30.2</strong></td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q4_0</td>
+<td>0.55 GiB</td>
+<td>GPU</td>
+<td>3584 MiB</td>
+<td>24.4 / 21.5 / 26.3 / 29.3</td>
+<td>29.3</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td>3.91 GiB</td>
+<td>GPU</td>
+<td>256 MiB</td>
+<td>— load never finished (VRAM exhausted)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td>3.91 GiB</td>
+<td>RAM</td>
+<td>256 MiB</td>
+<td>3.9 / 4.4 / 4.7</td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q8_0</td>
+<td>2.08 GiB</td>
+<td>GPU</td>
+<td>2048 MiB</td>
+<td>20.0 / 24.1 / 24.9 / 26.3</td>
+<td>26.3</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q4_0</td>
+<td>1.10 GiB</td>
+<td>GPU</td>
+<td>2816 MiB</td>
+<td>24.2 / 29.3 / 28.7 / 27.4</td>
+<td><strong>29.3</strong></td>
+</tr>
+<tr>
+<td>500k</td>
+<td>f16</td>
+<td>9.77 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>2.9 / 3.0 / 3.1</td>
+<td>3.1</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q8_0</td>
+<td>5.19 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>3.9 / 4.2 / 4.4</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q4_0</td>
+<td>2.75 GiB</td>
+<td><strong>GPU</strong></td>
+<td>1280 MiB</td>
+<td>13.6 / 13.9 / 16.1</td>
+<td><strong>16.1</strong></td>
+</tr>
+<tr>
+<td>1M</td>
+<td>f16</td>
+<td>20.0 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>1.46 / 1.47</td>
+<td>1.47</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q8_0</td>
+<td>10.6 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>2.10 / 2.50 / 2.24</td>
+<td>2.50</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q4_0</td>
+<td>5.62 GiB</td>
+<td>RAM</td>
+<td>0</td>
+<td>2.87 / 3.28 / 3.04</td>
+<td><strong>3.28</strong></td>
+</tr>
+</tbody></table>
+<h2 id="cpu-only-results">CPU-only results</h2>
+<p>No device at all. Same prompt, same engine build, same 32.77 GiB of weights
+paged from the same SSD.</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>KV type</th>
+<th>KV size</th>
+<th>tok/s (warm runs)</th>
+<th>Best</th>
+<th>GPU best, same config</th>
+<th>GPU ÷ CPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4k</td>
+<td>f16</td>
+<td>80 MiB</td>
+<td>12.0 / 14.1 / 15.4</td>
+<td><strong>15.4</strong></td>
+<td>40.5</td>
+<td>2.6×</td>
+</tr>
+<tr>
+<td>4k</td>
+<td>q8_0</td>
+<td>42 MiB</td>
+<td>15.2 / 15.3 / 14.3</td>
+<td>15.3</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>4k</td>
+<td>q4_0</td>
+<td>22 MiB</td>
+<td>14.9 / 14.7 / 14.8</td>
+<td>14.9</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>32k</td>
+<td>f16</td>
+<td>640 MiB</td>
+<td>12.7 / 14.2 / 14.4</td>
+<td>14.4</td>
+<td>30.7</td>
+<td>2.1×</td>
+</tr>
+<tr>
+<td>32k</td>
+<td>q8_0</td>
+<td>340 MiB</td>
+<td>15.1 / 15.1 / 15.1</td>
+<td><strong>15.1</strong></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>32k</td>
+<td>q4_0</td>
+<td>180 MiB</td>
+<td>14.6 / 14.2 / 14.1</td>
+<td>14.6</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>f16</td>
+<td>1.95 GiB</td>
+<td>14.8 / 14.7 / 14.8</td>
+<td>14.8</td>
+<td>24.8</td>
+<td>1.7×</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q8_0</td>
+<td>1.04 GiB</td>
+<td>15.2 / 15.2 / 15.3</td>
+<td><strong>15.3</strong></td>
+<td>30.2</td>
+<td>2.0×</td>
+</tr>
+<tr>
+<td>100k</td>
+<td>q4_0</td>
+<td>0.55 GiB</td>
+<td>14.8 / 15.0 / 15.0</td>
+<td>15.0</td>
+<td>29.3</td>
+<td>2.0×</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>f16</td>
+<td>3.91 GiB</td>
+<td>14.9 / 15.0 / 15.0</td>
+<td><strong>15.0</strong></td>
+<td>4.7</td>
+<td><strong>0.31×</strong></td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q8_0</td>
+<td>2.08 GiB</td>
+<td>14.8 / 14.6 / 14.8</td>
+<td>14.8</td>
+<td>26.3</td>
+<td>1.8×</td>
+</tr>
+<tr>
+<td>200k</td>
+<td>q4_0</td>
+<td>1.10 GiB</td>
+<td>15.0 / 14.9 / 14.8</td>
+<td>15.0</td>
+<td>29.3</td>
+<td>2.0×</td>
+</tr>
+<tr>
+<td>500k</td>
+<td>f16</td>
+<td>9.77 GiB</td>
+<td>15.4 / 15.4</td>
+<td><strong>15.4</strong></td>
+<td>3.1</td>
+<td><strong>0.20×</strong></td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q8_0</td>
+<td>5.19 GiB</td>
+<td>15.1 / 15.3</td>
+<td>15.3</td>
+<td>4.4</td>
+<td><strong>0.29×</strong></td>
+</tr>
+<tr>
+<td>500k</td>
+<td>q4_0</td>
+<td>2.75 GiB</td>
+<td>16.1 / 16.1</td>
+<td><strong>16.1</strong></td>
+<td>16.1</td>
+<td>1.0×</td>
+</tr>
+<tr>
+<td>1M</td>
+<td>f16</td>
+<td>20.0 GiB</td>
+<td>14.6 / 14.8</td>
+<td>14.8</td>
+<td>1.47</td>
+<td><strong>0.10×</strong></td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q8_0</td>
+<td>10.6 GiB</td>
+<td>14.9 / 14.8</td>
+<td>14.9</td>
+<td>2.50</td>
+<td><strong>0.17×</strong></td>
+</tr>
+<tr>
+<td>1M</td>
+<td>q4_0</td>
+<td>5.62 GiB</td>
+<td>14.0 / 15.0</td>
+<td>15.0</td>
+<td>3.28</td>
+<td><strong>0.22×</strong></td>
+</tr>
+</tbody></table>
+<p><code>GPU ÷ CPU</code> below 1.0 means the CPU-only run was faster. It is below 1.0 in
+seven of the fifteen comparable rows.</p>
+<h3 id="cpu-only-at-depth">CPU-only at depth</h3>
+<p>The table above decodes from position ~30, where the KV cache is allocated but
+never read — so it cannot say whether q8_0 or q4_0 <em>hurt</em> on the CPU. This one
+can. A 31,201-token prompt is prefilled once, then re-sent with
+<code>cache_prompt: true</code>, so every measured token is generated with the whole cache
+filled and attention reading all of it.</p>
+<table>
+<thead>
+<tr>
+<th>KV type</th>
+<th>Depth</th>
+<th>Prefill</th>
+<th>tok/s (warm runs)</th>
+<th>Median</th>
+<th>Depth 0, same type</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>f16</td>
+<td>31,201</td>
+<td>38.3 tok/s</td>
+<td>12.8 / 14.5 / 14.4 / 15.6</td>
+<td><strong>14.46</strong></td>
+<td>15.4</td>
+</tr>
+<tr>
+<td>q8_0</td>
+<td>31,201</td>
+<td>41.4 tok/s</td>
+<td>12.7 / 14.4 / 14.4 / 14.4</td>
+<td>14.41</td>
+<td>15.3</td>
+</tr>
+<tr>
+<td>q4_0</td>
+<td>31,201</td>
+<td>39.2 tok/s</td>
+<td>12.8 / 14.6 / 14.8 / 14.8</td>
+<td><strong>14.70</strong></td>
+<td>14.9</td>
+</tr>
+</tbody></table>
+<p>Prefill is the expensive half of this test — 13 minutes per KV type at 38–41
+tok/s, which is also the honest price of filling a 31k conversation on this CPU.</p>
+<p><strong>Filling the cache changed nothing.</strong> f16 drops 6% from depth 0 to depth 31k
+(15.4 → 14.46) and the three types land within 2% of each other. A bandwidth-bound
+path would have had to move 36% more bytes per token — 620 MiB of KV on top of
+~1.7 GiB of active experts — and so would have lost about a quarter of its speed.
+It lost 6%, so the CPU path is <strong>not</strong> bandwidth-saturated — 1.7 GiB in 65 ms is
+26 GB/s against an 89 GB/s peak — and the extra KV traffic hides in the headroom.
+CPU decode here is bound by per-token overhead and by gathering 8 of 256 experts,
+not by bytes moved.</p>
+<p>That is the one place the GPU and CPU paths disagree in kind, not just degree:
+on the card the KV cache is a bandwidth cost, and on the CPU it is not a cost at
+all.</p>
+<h2 id="what-the-two-tables-say">What the two tables say</h2>
+<p><strong>On the CPU, context is free.</strong> 4k to 1M is 15.4 down to 14.8 tok/s — a 4%
+difference across a 256× change in context, with 20 GiB of KV cache allocated on
+a 31.7 GiB machine. The KV type does not matter either: the best row in each
+context is whichever KV type won by noise, and filling 31,201 tokens for real
+moved the same three types by 6%, 6% and 1%. Nothing on the CPU path pays for
+context, and nothing pays for the precision it is stored in.</p>
+<p><strong>On the card, context is expensive, and not for the reason the first version of
+this file claimed.</strong> The earlier text said speed fell because attention reads
+<code>N × 20 KiB</code> per token, and that grows linearly. At position ~30 no row is
+reading anything close to that, and the CPU table proves it: 20 GiB per token
+would take 225 ms at DDR5&#39;s 89 GB/s peak, and the 1M f16 CPU row takes 67 ms in
+total. It is not reading the allocation.</p>
+<p>Three probes at a fixed 4k context, run back to back, separate the real causes.
+Absolute values here run ~14% above the table&#39;s 4k row because this machine
+drifts between sessions; only the ratios are meaningful.</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>tok/s</th>
+<th>What changed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>KV on GPU, cache 4096 MiB</td>
+<td>46.3</td>
+<td>baseline</td>
+</tr>
+<tr>
+<td>KV on GPU, cache 0</td>
+<td>36.6</td>
+<td>the expert cache is worth <strong>26%</strong></td>
+</tr>
+<tr>
+<td>KV in RAM, cache 4096 MiB</td>
+<td>27.3</td>
+<td>the KV location is worth <strong>41%</strong></td>
+</tr>
+<tr>
+<td>KV in RAM, cache 0</td>
+<td>23.9</td>
+<td>both together, <strong>48%</strong></td>
+</tr>
+<tr>
+<td>32k, KV in RAM, cache 2859 MiB</td>
+<td>17.5</td>
+<td>a 640 MiB allocation instead of 80 MiB: another <strong>36%</strong></td>
+</tr>
+</tbody></table>
+<p>So on the card a larger context costs twice:</p>
+<ol>
+<li><strong>It takes VRAM the expert cache needed.</strong> Every MiB of KV is a MiB of
+experts that now comes from RAM. Worth 26% at 4k, and by 500k it is the whole
+budget.</li>
+<li><strong>It moves the cache to the compute unit once per token.</strong> With
+<code>--no-kv-offload</code> the engine shuttles the allocation over PCIe. The implied
+bandwidth is 30 GB/s at 1M f16 (680 ms for 20 GiB), 30 GB/s at 500k (322 ms
+for 9.77 GiB), 18 GB/s at 200k. Those are PCIe numbers, not DRAM numbers.</li>
+</ol>
+<p>Cause 2 is why the big rows collapse and the CPU rows do not. On the CPU the
+cache is already where the compute is, so there is no transfer to pay for. On
+the card, <code>--no-kv-offload</code> turns &quot;free the VRAM&quot; into &quot;stream the cache every
+token&quot; — a trap above about 32k. Quantizing the KV is the fix, not offloading it.</p>
+<p><strong>CPU-only wins whenever the experts stop fitting on the card.</strong> The crossover
+is where the expert cache reaches zero: at 200k f16 the CPU is 3.2× faster, at
+500k f16 it is 5.0× faster, at 1M f16 it is 10.1× faster. A 35B MoE on an 8 GB
+card is, past roughly 300k, better off with no GPU at all.</p>
+<p><strong>Below that the card still wins by 1.7–2.6×.</strong> At 4k and 32k the GPU is 2.1–2.6×
+ahead, because the ~4 GB of expert cache it can hold is worth more than the
+bandwidth the CPU saves. The two paths are never close in the middle.</p>
+<h2 id="recommended-settings-for-this-machine">Recommended settings for this machine</h2>
+<table>
+<thead>
+<tr>
+<th>Want</th>
+<th>Use</th>
+<th>Expect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Fastest, agent history fits</td>
+<td>GPU, 32k, f16</td>
+<td>~30 tok/s</td>
+</tr>
+<tr>
+<td>Long document, still fast</td>
+<td>GPU, 100k, q8_0</td>
+<td>~30 tok/s</td>
+</tr>
+<tr>
+<td>Very long document</td>
+<td>GPU, 200k, q4_0</td>
+<td>~29 tok/s</td>
+</tr>
+<tr>
+<td>500k</td>
+<td><strong>CPU only</strong>, q4_0</td>
+<td>~16 tok/s</td>
+</tr>
+<tr>
+<td>Maximum context (1M)</td>
+<td><strong>CPU only</strong>, q4_0</td>
+<td>~15 tok/s</td>
+</tr>
+<tr>
+<td>No usable GPU</td>
+<td>CPU, 32k, q8_0</td>
+<td>~15 tok/s</td>
+</tr>
+</tbody></table>
+<p>On the CPU path the KV type is a RAM decision, not a speed decision: q4_0 at 1M
+saves 14.9 GiB and costs 1% of throughput, measured both at position 0 and with
+31,201 tokens of real context behind it.</p>
+<h2 id="what-the-app-does-not-do-yet">What the app does not do yet</h2>
+<ol>
+<li><strong>It cannot request above 256k.</strong> <code>config::MAX_CONTEXT = 262_144</code> clamps every
+request, though the model reports 1M. 500k and 1M silently become 256k.</li>
+<li><strong>It never sends <code>-ctk</code>/<code>-ctv</code>.</strong> KV quantization is not selectable, so every
+one of these wins is unreachable through the app.</li>
+<li><strong>Its KV constant is 2.4× too high.</strong> <code>hardware::KV_BYTES_PER_TOKEN = 49_152</code>
+is a dense-model figure; this model costs 20,480, so <code>fit_context</code> narrows
+contexts far more than the machine requires.</li>
+<li><strong>It has no RAM fallback.</strong> The planner checks the dense part against VRAM but
+not the chosen KV, so a 200k request produces a plan that over-commits the
+card and the engine never finishes loading.</li>
+<li><strong>It always prefers the card.</strong> <code>plan()</code> returns a GPU plan whenever one
+exists, but above ~300k the CPU-only plan is 3–10× faster. It needs a floor on
+the expert cache: below it, no offload at all.</li>
+<li><strong>Its CPU-only plan disables drafting.</strong> <code>ExecutionPlan::cpu_only</code> sets
+<code>draft_mtp: false</code>, measured to cost 13% at 4k (15.4 with the MTP head
+against 13.6 without) and 6% at 100k (14.8 against 13.9). The head is in the
+file either way.</li>
+</ol>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="protocol.html"><span>Previous</span><strong>Protocol</strong></a><a class="doc-pager-link next" href="benchmarks-long-context.html"><span>Next</span><strong>Long-context benchmarks</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

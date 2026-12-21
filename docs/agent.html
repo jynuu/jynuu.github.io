@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The agent — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: The agent" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html" class="active" aria-current="page">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="the-agent">The agent</h1>
+<p>The agent is the crate <code>jynuu-agent</code>. It turns one user message into tool
+calls, checks what those calls changed, and reports what happened. This
+document explains how a turn runs, what governs the tool surface, and what
+keeps a long job bounded and honest.</p>
+<p>Every cap named here is a constant in <code>crates/jynuu-core/src/config.rs</code>; the
+full table with the symbol that enforces each cap is in <code>AGENTS.md</code>.</p>
+<h2 id="two-paths-one-safety-net">Two paths, one safety net</h2>
+<ul>
+<li><strong>The model-led loop</strong> — <code>Agent::run_loop</code> (<code>crates/jynuu-agent/src/turn.rs</code>)
+— is the live path for a turn. One model call chooses one action: a tool call
+or a finish. The action becomes a real step, runs through the orchestrator,
+and its result is appended to the conversation as an observation. No plan is
+written before the work and no plan JSON is shown to the user.</li>
+<li><strong>The planned path</strong> — <code>Agent::run</code> (<code>crates/jynuu-agent/src/agent.rs</code>) —
+keeps <code>planner → (agent ⇄ tools) → answer</code>: the planner writes a plan, the
+orchestrator runs it step by step, and the answer comes from the plan&#39;s
+answer step. It is what <code>run_loop</code> delegates to for a <code>TurnClass::Direct</code>
+request (no tool can serve it) and for a deterministic fan-out, and it is the
+path the tests, the benchmark harness and rollback exercise.</li>
+</ul>
+<p>Both paths share approvals, the sandbox, backups, acceptance probes,
+verification, the report and run-state persistence. The loop records its steps
+in a <code>Plan</code> too, so the report and verification read one shape.</p>
+<p><code>class_of</code> decides the turn class before any model call: <code>Direct</code>, <code>Tool</code> or
+<code>Complex</code>. Fan-out detection (<code>jynuu_core::fanout::detect</code>) is deliberately
+narrow — an append verb, a quoted literal, and a scope resolving to at least
+two existing text files — and runs only when <code>append_line</code> is active. A miss
+falls back to an ordinary turn; a false positive would edit files the user did
+not mean, so the detector prefers to miss.</p>
+<h2 id="a-turn-step-by-step">A turn, step by step</h2>
+<ol>
+<li><strong>Tool surface.</strong> <code>ToolRegistry::resolve_active_tools</code> merges the workspace&#39;s
+activation, the client&#39;s <code>requested_tools</code> and the preset&#39;s policy. A preset
+may only narrow activation, never widen it, and the reading tools are
+always in.</li>
+<li><strong>Start.</strong> <code>AgentStarted</code> is emitted with the preset, workspace and mode
+source. If the run state has resumable jobs, finished steps are restored
+and <strong>re-probed</strong> before they count as done: the state file says what the run
+believed, the environment says what is true.</li>
+<li><strong>Engine wrappers.</strong> Calls go through <code>MeteredEngine</code> (counts calls and wall
+clock), <code>AdmittingEngine</code> (admits a call against the context envelope and
+retries once on an over-size refusal when allowed), and a usage sink that
+reports <code>ContextUsage</code> to the UI.</li>
+<li><strong>Loop.</strong><ul>
+<li>At the top of an iteration, context pressure is handled: summary
+compaction (<code>context::compaction</code>) when the transcript is near the ceiling,
+and <code>fold_in_place</code> (<code>context::compress</code>) to fold optional history to its
+stub without moving indices.</li>
+<li>The action call (<code>turn::ask_action</code>) asks for one JSON action under the
+<code>Purpose::Act</code> budget. A reply truncated at the output ceiling is continued
+with its partial text up to <code>TRUNCATION_CONTINUATIONS</code> (2) times, then the
+turn ends with <code>OutputTruncated</code>.</li>
+<li><code>loopguard</code> checks the call before it runs: the same call failing the same
+way is advised at <code>LOOP_ADVISE_AT</code> (2) and refused at <code>LOOP_REFUSE_AT</code> (3);
+repeated successful calls are advised at <code>REPEAT_ADVISE_AT</code> (2) and refused
+at <code>REPEAT_REFUSE_AT</code> (3).</li>
+<li>The tool runs through the <code>Orchestrator</code>: sandbox resolution, approval
+gate, backups before a write, dedupe by call signature, the tool call
+itself.</li>
+<li><strong>Acceptance.</strong> <code>acceptance::apply</code> derives the check from <code>(tool, parameters)</code>, probes the environment (never the tool&#39;s output or the
+model&#39;s reasoning), and only then moves the step to <code>Done</code>. A tool with no
+derived check leaves the step unverified rather than done.</li>
+<li><code>rollback.after_job</code> re-reads checks that passed earlier: a later write
+that breaks one is a regression, and <code>ROLLBACK_AFTER_REGRESSIONS</code> (3) in a
+row restores the affected paths from backups.</li>
+<li>The result is clipped to <code>STEP_RESULT_STORE_CHARS</code> (8,000) for the step
+record and the observation budget for the model (<code>READ_OBSERVATION_CHARS</code>
+and <code>SHELL_OBSERVATION_CHARS</code> are 64,000 so a ported tool&#39;s 50 KiB page is
+not clipped twice).</li>
+</ul>
+</li>
+<li><strong>Finish.</strong> The model chooses the finish action; the answer is written from
+the evidence the run actually collected. Before it ends, the run builds:<ul>
+<li><code>report::render</code> — what ran, what failed, from the plan&#39;s own steps;</li>
+<li><code>report::missing_deliverables</code> — declared deliverables the workspace does
+not hold;</li>
+<li><code>contract::Contract::from_plan</code> and <code>verification::verify_task</code> — each
+requirement against the findings of the steps and deliverables that serve
+it;</li>
+<li><code>finish_run</code> — the run state is committed with a <code>RunStatus</code>.</li>
+</ul>
+</li>
+</ol>
+<p><code>RunStatus</code> is <code>Running</code>, <code>Done</code>, <code>Failed</code>, <code>Cancelled</code> or <code>Stopped</code>. <code>Stopped</code>
+means a ceiling was reached with work left: not failed, not cancelled, and
+resumable. A resume continues the request the run was started for, not the
+word &quot;continue&quot;.</p>
+<h2 id="tools">Tools</h2>
+<p><code>ToolRegistry::new</code> (<code>crates/jynuu-agent/src/registry.rs</code>) chains
+<code>opencode::tools()</code> first, then the app&#39;s own tool modules, skipping any name
+in <code>RETIRED_TOOLS</code> (<code>read_file</code>, <code>write_file</code>, <code>edit_file</code>, <code>edit_files</code>,
+<code>search_files</code>, <code>run_command</code>) or already registered. <code>TOOLS_DEFAULTS_VERSION</code>
+is 17; <code>load_active</code> adds tools introduced since the workspace&#39;s activation
+file was written and drops retired names.</p>
+<h3 id="activation">Activation</h3>
+<ul>
+<li><strong><code>DEFAULT_ACTIVE_TOOLS</code></strong> — forced on in every workspace, because they only
+read: <code>read</code>, <code>list_directory</code>, <code>grep</code>, <code>glob</code>, <code>find_in_document</code>,
+<code>find_file</code>, <code>open_document</code>.</li>
+<li><strong><code>ON_BY_DEFAULT_TOOLS</code></strong> — on in a fresh workspace and switchable off per
+workspace (<code>.jynuu-tools.json</code>): <code>write</code>, <code>edit</code>, <code>append_line</code>, <code>move_file</code>,
+<code>shell</code>, <code>run_tests</code>, <code>git</code>, <code>wait</code>, <code>cancel</code>, <code>delete_file</code>, <code>patch</code>,
+<code>code_outline</code>, <code>todowrite</code>, <code>webfetch</code>, <code>websearch</code>, <code>skill</code>, <code>question</code>,
+<code>subagent</code>, <code>cd</code>, <code>classify</code>, <code>folder_read</code>, <code>folder_replace</code>, <code>merge_folder</code>,
+<code>daily_report</code>, <code>file_inventory</code>, <code>reveal_file</code>, <code>save_a_copy</code>, <code>export_pdf</code>,
+<code>restore_file</code>, <code>list_backups</code>, <code>create_presentation</code>,
+<code>revise_presentation</code>, <code>create_document</code>, <code>read_document</code>, <code>read_workbook</code>,
+<code>revise_document</code>, <code>create_spreadsheet</code>, <code>edit_workbook</code>, <code>save_style_guide</code>.</li>
+</ul>
+<p><code>UNPORTED_TOOLS</code> is empty: every tool the catalogue lists is implemented. A
+tool that is not implemented would be reported with <code>available: false</code> rather
+than handed to the model.</p>
+<h3 id="the-four-gates">The four gates</h3>
+<p>The tool surface is gated four ways, and the tests in <code>registry.rs</code> check that
+each gate is reached through all four:</p>
+<ol>
+<li><strong>Defaults</strong> — the activation file and its version.</li>
+<li><strong>Presets</strong> — <code>allowed_tools</code> / <code>blocked_tools</code>, with the code-workspace
+shell floor described below.</li>
+<li><strong>The UI&#39;s <code>active_tools</code></strong> — what the user switched on in Settings; a preset
+can narrow it, never widen it.</li>
+<li><strong>Approvals</strong> — a call that needs approval waits for <code>ApprovalResponse</code>.</li>
+</ol>
+<h3 id="ported-opencode-tools">Ported OpenCode tools</h3>
+<p><code>crates/jynuu-agent/src/tools/opencode/</code> holds 1:1 Rust ports of OpenCode&#39;s
+built-in tools: <code>read</code>, <code>write</code>, <code>edit</code>, <code>patch</code>, <code>glob</code>, <code>grep</code>, <code>shell</code>,
+<code>webfetch</code>, <code>websearch</code>, <code>skill</code>, <code>question</code>, <code>subagent</code>, <code>wait</code>, <code>cancel</code>, <code>cd</code>,
+<code>classify</code>, <code>todowrite</code>. <code>read</code> pages at 2,000 lines / 50 KiB with numbered
+lines and a continue pointer, and records what it served in a read ledger;
+<code>edit</code> requires <code>oldString</code> to match exactly once unless <code>replaceAll</code> is true,
+and is the tool whose <code>newString</code> is drafted at execution rather than in a plan.</p>
+<h3 id="app-tools">App tools</h3>
+<p><code>tools/</code> adds what the app is for: <code>append_line</code>, <code>move_file</code>, <code>delete_file</code>
+(backs the file up first, and is the one write that asks because a deletion has
+no diff), <code>run_tests</code> (detects Cargo, unittest/pytest, npm or go), <code>git</code>,
+<code>code_outline</code>, the folder tools (<code>folder_read</code>, <code>folder_replace</code>,
+<code>merge_folder</code>, <code>daily_report</code>, <code>file_inventory</code>), file conveniences
+(<code>reveal_file</code>, <code>save_a_copy</code>, <code>restore_file</code>, <code>list_backups</code>, <code>export_pdf</code>),
+and the Office tools (<code>create_presentation</code>, <code>revise_presentation</code>,
+<code>create_document</code>, <code>read_document</code>, <code>revise_document</code>, <code>create_spreadsheet</code>,
+<code>read_workbook</code>, <code>edit_workbook</code>, <code>save_style_guide</code>). The writers live in
+<code>jynuu-office</code> and validate what they wrote the way a viewer does; a package
+that would trigger a repair is deleted and reported.</p>
+<h3 id="approvals-sandbox-and-fullaccess">Approvals, sandbox and <code>full_access</code></h3>
+<ul>
+<li><strong>Every path is resolved by <code>tools/sandbox.rs</code> against the workspace root</strong>;
+an escape is rejected before a byte is read or written. A document the user
+named <em>this turn</em> is a second, temporary root for <code>find_in_document</code> and
+<code>open_document</code>; the grant is never persisted.</li>
+<li><strong>Reads run. Edits run</strong> (<code>auto_approve_write</code> is on for every shipped
+preset). <strong><code>shell</code> and mutating <code>git</code> calls ask</strong> (<code>auto_approve_command</code> is
+off for every preset). The approval card carries the diff a write would apply
+(<code>DiffPreview</code>).</li>
+<li><strong><code>full_access</code></strong> is a per-message grant: commands and deletions in this
+folder run without an approval card, it is shown in red while on, and it
+resets on a folder change. It is never a standing permission.</li>
+<li><strong>Backups.</strong> A write keeps the previous content under <code>_backups/</code>, which is
+what <code>restore_file</code> and rollback restore from.</li>
+</ul>
+<h3 id="background-commands">Background commands</h3>
+<p>A <code>shell</code> call with <code>background: true</code>, or a foreground call that reaches its
+timeout while still running (<code>SHELL_TIMEOUT_MS</code> 120 s, <code>SHELL_MAX_TIMEOUT_MS</code>
+600 s), is handed to <code>background.rs</code> instead of being killed. Output streams to
+<code>.jynuu/shell-output/sh_&lt;id&gt;.out</code> (20 files kept, 64 MiB cap per file), the
+job appears as a <code>BackgroundCommand</code> event, and on completion either a <code>wait</code>
+call returns the result inline or the API&#39;s finish hook resumes the session
+that owns the command. <code>wait</code> blocks at most <code>SHELL_WAIT_MAX_MS</code> (270 s) and
+returns with the job still running when the window closes. A job cancelled
+through <code>cancel</code> is silent.</p>
+<h2 id="presets-and-modes">Presets and modes</h2>
+<p>A preset is a tool policy, not a label (<code>crates/jynuu-core/src/presets.rs</code>).
+<code>general</code> is the default because it narrows nothing. All shipped presets
+auto-approve writes and none auto-approves commands.</p>
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Steps</th>
+<th>Allowed tools</th>
+<th>Blocks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>presentation</code></td>
+<td>12</td>
+<td>deck set (<code>DECK_TOOLS</code>)</td>
+<td>shell tools</td>
+</tr>
+<tr>
+<td><code>document</code></td>
+<td>12</td>
+<td>document set (<code>DOC_TOOLS</code>)</td>
+<td>shell tools, deck</td>
+</tr>
+<tr>
+<td><code>spreadsheet</code></td>
+<td>12</td>
+<td>workbook set (<code>SHEET_TOOLS</code>)</td>
+<td>shell tools, deck</td>
+</tr>
+<tr>
+<td><code>general</code></td>
+<td>12</td>
+<td>all</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>research</code></td>
+<td>12</td>
+<td>reading set (<code>READ_ONLY</code>)</td>
+<td>write/edit/patch/append_line/shell/git/wait/cancel/move_file</td>
+</tr>
+<tr>
+<td><code>code_review</code></td>
+<td>10</td>
+<td>reading set (<code>READ_ONLY</code>)</td>
+<td>same as research</td>
+</tr>
+<tr>
+<td><code>code</code></td>
+<td>16</td>
+<td>all (office tools stay available)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>refactor</code></td>
+<td>15</td>
+<td>all</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>debug</code></td>
+<td>12</td>
+<td>all</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>full_stack</code></td>
+<td>20</td>
+<td>all</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>quick_fix</code></td>
+<td>4</td>
+<td>all</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p><code>SHELL_TOOLS</code> is <code>shell</code>, <code>run_tests</code>, <code>git</code>, <code>wait</code>, <code>cancel</code>. A step budget
+is clamped to <code>[2, PLAN_STEP_CEILING]</code> (20) by <code>AgentPreset::step_budget</code>.</p>
+<p><strong>Mode resolution</strong> (<code>crates/jynuu-core/src/modes.rs</code>) picks the preset in a
+fixed order: the message&#39;s words, conversation memory, the workspace&#39;s files,
+then <code>general</code>. Matching tokenizes the message rather than using lookaround
+regexes. The workspace scanner looks at up to <code>OFFICE_ENTRIES</code> (800) entries
+three levels deep and remembers up to <code>MAX_REMEMBERED</code> (256) decisions.</p>
+<p><strong>Code workspaces change one rule.</strong> A folder holding source code resolves to
+<code>code</code>, never to an office preset guessed from its files, because every office
+preset blocks the shell and &quot;make a deck from this repo&quot; is one turn of a
+session that also compiles. When an office mode is named explicitly in a code
+workspace, <code>presets::blocked_for</code> / <code>allowed_for</code> lift the shell block — and
+only the shell block: the deck mode still does not offer a workbook.</p>
+<h2 id="acceptance-and-verification">Acceptance and verification</h2>
+<p><strong>Acceptance</strong> (<code>acceptance.rs</code>) answers one question: is the environment in
+the state the call implied? The check is derived from a table keyed by tool and
+parameters — &quot;derive, do not author&quot;. Every check variant has a known-bad test,
+and the probe reads only the workspace and the check. The finding is one line
+capped at <code>ACCEPTANCE_EVIDENCE_CHARS</code> (240) and is quoted by the report.</p>
+<p><strong>Verification</strong> (<code>verification.rs</code>) goes four levels down; every level is
+computed from code, never authored by the model:</p>
+<ul>
+<li><strong>L1 execution</strong> — did the thing happen? (owned by <code>acceptance.rs</code>)</li>
+<li><strong>L2 content</strong> — does the file hold what the call&#39;s parameters said it should?
+The text <code>write</code> wrote, each heading in a document spec, each sheet name and
+column header in a workbook.</li>
+<li><strong>L3 functional</strong> — does the output work? A <code>.docx</code>/<code>.xlsx</code>/<code>.pptx</code> is opened
+again as its own format; a PDF is checked for header and trailer. A plain
+text file has no behaviour to test and says so instead of passing.</li>
+<li><strong>L4 task</strong> — does the finished work satisfy the request? <code>verify_task</code> puts
+each contract requirement against the findings of the steps and deliverables
+that serve it. A requirement is never satisfied because a tool returned
+success.</li>
+</ul>
+<p><strong>The contract</strong> (<code>contract.rs</code>) is derived from the plan&#39;s goal, tasks and
+deliverables, and each item is settled by reading the environment. A
+deliverable a command left behind that nothing read back is <code>Unverified</code>: it
+does not fail the run, and the reply does not claim it was checked. The model
+never edits the contract.</p>
+<h2 id="planning-machinery">Planning machinery</h2>
+<p>The loop does not write a plan before the work, but the plan object and its
+machinery still hold the step log and serve the planned path.</p>
+<ul>
+<li><strong>Steps and nodes.</strong> A <code>PlanStep</code> is <code>Call</code>, <code>Branch</code> or <code>Loop</code> (<code>NodeKind</code>).
+A branch is a task whose children are planned when the run reaches it
+(<code>branch.rs</code>): the request&#39;s tasks are named up front and each later one is a
+<code>Branch</code> drafted with only that task in view. Children are grafted
+<em>immediately after</em> their branch, so no earlier step is renumbered and a
+<code>STEP_&lt;n&gt;.result</code> binding keeps its meaning. A closed branch leaves one digest
+line that the parent and the report read.</li>
+<li><strong>Batches.</strong> A plan is one batch, not the whole job: work that did not fit is
+written into <code>Plan.remaining</code> and the next batch is planned from that list.
+Growth is bounded by <code>REPLAN_MAX_GROWTH</code> (3× the preset&#39;s step budget), and a
+turn runs at most <code>TURN_STEP_CEILING</code> (64) tool steps across its batches.</li>
+<li><strong>Re-plan rules</strong> (<code>replan.rs</code>): work that is done stays done (a batch cannot
+re-run a finished step), the plan stays a plan (bounded growth), and a step
+may only name a tool this turn may use. Each rule is a comparison against
+state the run already has, not a judgement about prose.</li>
+<li><strong>Bindings</strong> (<code>bindings.rs</code>). A step may name <code>STEP_&lt;n&gt;.result</code> as a
+parameter value: the whole result of an earlier finished step, substituted
+when the step runs. A step that carries a reference is never repaired into a
+guess.</li>
+<li><strong>Size refusal.</strong> A planner that refuses the size of a request is asked again
+at most <code>MAX_SIZE_REFUSAL_RETRIES</code> (2) times, each time for something
+strictly smaller.</li>
+<li><strong>Deliverables and scope.</strong> <code>Plan.deliverables</code> names files the request
+requires; a run that did not produce them fails instead of answering.
+<code>Plan.scope</code> is the declared blast radius of a fan-out; a step naming
+anything outside it is refused before it runs (<code>report::scope_violation</code>).</li>
+<li><strong>Fan-out</strong> (<code>fanout.rs</code>, <code>jynuu-core/src/fanout.rs</code>). A detected append over
+a resolved list expands in code into one idempotent step per file, up to
+<code>FANOUT_MAX_ITEMS</code> (256); the expansion costs no model call.</li>
+</ul>
+<h2 id="context">Context</h2>
+<p>What one call may see is layered by lifetime (<code>context.rs</code>), always in the
+order A → D so the stable prefix stays the engine&#39;s cache prefix:</p>
+<ul>
+<li><strong>A — identity</strong>: system prompt and tool catalog, as the system message.</li>
+<li><strong>B — run state</strong>: the request, the goal, what the answer must cover.</li>
+<li><strong>C — observations</strong>: the evidence page. Masked, in epochs.</li>
+<li><strong>D — notices</strong>: the recitation (<code>RECITATION_CHARS</code> 400) and the call&#39;s
+instruction. Built per call, never stored.</li>
+</ul>
+<p><strong>The evidence page</strong> (<code>context/pack.rs</code>) is packed by token cost to a target of
+<code>EVIDENCE_PAGE_TOKENS</code> (1,500) with a hard ceiling of
+<code>EVIDENCE_PAGE_MAX_TOKENS</code> (3,000); required content (failures, exact anchors,
+named dependencies) may exceed the target but never the ceiling, and past it
+the call gate refuses the request. Blocks are 2,500 / 1,500 / 400 characters
+for the newest step, the one before, and older steps, with a pointer for what
+was cut. The file-target index may spend <code>EVIDENCE_INDEX_TOKENS</code> (240).</p>
+<p><strong>Scoping</strong> (<code>context::scope_of</code>): a call inside a task sees that task&#39;s
+results, the results its parameters name, every failure from any task, and one
+digest line per other task. The masking window moves only at a node boundary
+(<code>Epoch</code>), at most once per <code>MASK_WINDOW_TURNS</code> (10) steps or early when the
+page reaches <code>MASK_EPOCH_TOKEN_FRACTION</code> (0.6) of the call&#39;s budget, and it
+never hides a failure.</p>
+<p><strong>Pressure and compaction.</strong> The safety margin is <code>ceil(W/16)</code> clamped to
+512..2048 tokens (<code>context/budget.rs</code>). Below <code>CONTEXT_PRESSURE_PERCENT</code> (85%)
+the prompt is left alone; above it, optional context is compressed toward
+<code>CONTEXT_TARGET_PERCENT</code> (65%), keeping at most <code>min(3,072, max_input/6)</code> recent
+verbatim tokens. A folded history message becomes a stub of at most
+<code>CONTEXT_FOLD_STUB_CHARS</code> (240) that keeps role, omitted size, failure lines and
+explicit constraints; <code>fold_in_place</code> does this without moving indices so the
+read ledger and checkpoint references stay valid. At the ceiling, summary
+compaction (<code>context/compaction.rs</code>) follows the OpenCode 2.6.4 rule: ceiling
+<code>W - max(15%, 16k)</code>, keep <code>min(15k, 40% of ceiling)</code>, clip 2,000, tool output
+1,250, retry at 0.85 / 0.7 / 0.5 / 0.35 of the ceiling. A call that still does
+not fit is refused by the call gate, never silently cut.</p>
+<p><strong>Working-file block and read ledger.</strong> When a read page is folded out of the
+transcript, its text is restored verbatim into a working-file block on the next
+call (<code>CONTEXT_FILE_CONTEXT_CHARS</code> 96,000 upper bound, window-scaled; a page
+that loses to newer whole pages is evicted rather than excerpted, and only a
+page larger than the whole budget is excerpted at
+<code>CONTEXT_FILE_EXCERPT_MIN_CHARS</code> 1,000). A repeated read of a visible page is
+answered with &quot;already in view&quot;, a sub-range of an evicted page is redirected to
+<code>read(path, offset=first, limit=count)</code>, and an exact request for a hidden page
+runs and brings it back.</p>
+<p><strong>Checkpoint and session memory</strong> (<code>context/checkpoint.rs</code>). A session
+checkpoint is derived from durable records, never from a model call:
+<code>CHECKPOINT_TOKENS</code> (600), <code>CHECKPOINT_MAX_ENTRIES</code> (64), 200 characters per
+line. The first user request is pinned through history fetch when it is no
+larger than <code>1/HISTORY_PINNED_SHARE</code> (one third) of the history budget;
+otherwise the newest messages that fit <code>HISTORY_BUDGET_CHARS</code> (24,000) are
+replayed. Semantic notes are an experiment, off by default
+(<code>CONTEXT_SEMANTIC_NOTES</code>), bounded by <code>CONTEXT_NOTE_MAX_OUTPUT_TOKENS</code> (512),
+<code>CONTEXT_NOTE_MAX_SOURCES</code> (6) and <code>CONTEXT_NOTE_EXCERPT_CHARS</code> (400); they are
+explanatory only and cannot grant permissions or change plan status. No
+background inference is ever run (<code>CONTEXT_BACKGROUND_INFERENCE</code> is false).</p>
+<p><strong>Clipped artifacts</strong> (<code>context/artifact.rs</code>). When a tool result is cut for
+storage, the full text is kept as an artifact: <code>ARTIFACT_CAPTURE_BYTES</code>
+(256 KiB) per result, <code>ARTIFACT_RUN_QUOTA_BYTES</code> (4 MiB) per run,
+<code>ARTIFACT_GLOBAL_QUOTA_BYTES</code> (64 MiB) overall, and <code>read_slice</code> returns at most
+<code>ARTIFACT_MAX_SLICE_BYTES</code> (16 KiB). A handle goes stale when its revision
+changes; the quota refuses a new capture rather than evicting a handle an active
+binding relies on.</p>
+<h2 id="bounds-against-a-stuck-run">Bounds against a stuck run</h2>
+<ul>
+<li><strong>Meter</strong> (<code>meter.rs</code>). A turn is bounded by calls and wall clock, not by
+steps: <code>MAX_MODEL_CALLS_PER_TURN</code> and <code>TURN_WALL_CLOCK_SECS</code> are unlimited by
+default and can be set by <code>JYNUU_MAX_CALLS_PER_TURN</code>,
+<code>JYNUU_TURN_WALL_CLOCK_SECS</code> or <code>AgentRun::call_ceiling</code>. <code>MeteredEngine</code> only
+counts; one call is reserved for the answer (<code>work_room</code>). Reaching a ceiling
+ends the turn <code>Stopped</code>, resumable without redoing finished work.</li>
+<li><strong>Loop guard</strong> (<code>loopguard.rs</code>). Three counters, because the three failure
+shapes cost differently: the same call failing the same way (advise at 2,
+refuse before running at 3), looking without deciding (<code>LOOK_ONLY_STREAK</code> 5 —
+read-only shell lines count as looking), and a round that produced nothing
+(<code>STALL_ROUNDS</code> 2).</li>
+<li><strong>Progress review</strong> (<code>progress.rs</code>). When a round finishes no step, a short
+non-thinking <code>Purpose::Assess</code> call (<code>PROGRESS_REVIEW_TOKENS</code> 300,
+<code>REVIEW_ROWS</code> 12) answers whether the round made progress, with a reason and
+an optional next step. Any failure returns <code>None</code> and the structural stall
+verdict stands.</li>
+<li><strong>Truncation.</strong> A truncated action reply is continued at most
+<code>TRUNCATION_CONTINUATIONS</code> (2) times, then the turn stops with
+<code>OutputTruncated</code>.</li>
+<li><strong>Retries.</strong> A job is attempted at most <code>RETRIES_PER_JOB</code> (3) times; a failed
+call is rewritten once by <code>planner::repair_after_failure</code> rather than re-run
+with the arguments that just failed, and a parameter repair budget of
+<code>MAX_STEP_PARAMETER_REPAIRS</code> (2) is shared across the turn.</li>
+<li><strong>Drafting.</strong> A tool whose body is drafted at execution (<code>drafted_parameter</code>,
+e.g. <code>write</code>&#39;s content, <code>edit</code>&#39;s <code>newString</code>) is planned without it and
+drafted against <code>MAX_TOKENS_DRAFT</code> (12,000 tokens), at most
+<code>MAX_DRAFTS_PER_TURN</code> (6) per turn, shown <code>DRAFT_CONTEXT_CHARS</code> (12,000) of
+the file being rewritten. A reply that still hits the ceiling is rejected as
+a fragment rather than written.</li>
+</ul>
+<h2 id="rollback">Rollback</h2>
+<p><code>rollback.rs</code> treats a check that passed as a fact about a file. A later write
+that breaks it is a regression; <code>ROLLBACK_AFTER_REGRESSIONS</code> (3) consecutive
+regressions restore the affected paths from the backups every write keeps, and
+the turn says what it ruled out. Three rules keep it honest: only paths this
+run wrote are tracked; a write that failed its own check keeps the check; and a
+file whose mtime is newer than the run&#39;s last write belongs to someone else and
+is reported instead of overwritten. Each job re-probes at most
+<code>REGRESSION_REPROBE_CAP</code> (4) checks and walks at most four backups.</p>
+<h2 id="report">Report</h2>
+<p><code>report.rs</code> is computed from the plan&#39;s own steps, never from the model&#39;s
+sentence about them. It names tool steps (a branch is a task, not a job),
+counts done and failed, names up to 8 failures before &quot;and N more&quot;, reports
+attempts above one, lists declared paths, missing deliverables and scope
+violations. A reply cannot claim more than the state supports.</p>
+<h2 id="run-state-and-resume">Run state and resume</h2>
+<p><code>run_state.rs</code> keeps a turn&#39;s resume point under <code>&lt;data_dir&gt;/runs/&lt;run_id&gt;/</code>:</p>
+<ul>
+<li><code>state.json</code> — message, goal, steps, stop reason; written to
+<code>state.json.tmp</code>, flushed and renamed, so a crash leaves the last complete
+picture.</li>
+<li><code>events.jsonl</code> — one line per settled job, append-only, rotated to
+<code>events.1.jsonl</code> at <code>EVENTS_MAX_BYTES</code> (1 MiB).</li>
+</ul>
+<p><code>RUN_STATE_KEEP</code> (20) finished runs are kept; unfinished runs are never pruned.
+On resume, finished jobs are restored and re-probed, and the run continues from
+where it stopped. A run is not a conversation: conversations live in SQLite
+(<code>jynuu-store</code>), runs under <code>runs/</code>.</p>
+<h2 id="durable-tasks">Durable tasks</h2>
+<p><code>task/</code> holds work that outlives a turn, a process and a window:</p>
+<pre><code>conversation
+  └── task      durable; has requirements, a budget and an outcome
+        └── job one executable operation with an id that never changes
+              └── claim   the paths it touches while it runs
+</code></pre>
+<ul>
+<li><code>model.rs</code> — what a task and a job are and which transitions are legal. A job
+id is minted once (<code>mint(prefix)</code>), never derived from a step number, display
+order or plan round.</li>
+<li><code>graph.rs</code> — which job may run, given its dependencies.</li>
+<li><code>scheduler.rs</code> — when it runs, how many at once (<code>TASK_WORKERS</code> 4), and what
+happens when one does not come back.</li>
+<li><code>claims.rs</code> — what a running job holds, so two writes of one file cannot
+overlap; one <code>Inference</code> claim serializes every decode, so a job never starts
+a second engine.</li>
+<li><code>store.rs</code> — <code>task.json</code> (atomic replace) and <code>events.jsonl</code> (append-only,
+rotated at 1 MiB) under <code>&lt;data_dir&gt;/tasks/&lt;id&gt;/</code>. <code>TASK_STORE_KEEP</code> (40)
+finished tasks kept, <code>TASK_CHECKPOINTS_KEEP</code> (8) checkpoints per task.</li>
+<li><code>recovery.rs</code> — what a crash left behind and what may be done about it.</li>
+<li><code>manager.rs</code> — the one owner and the adapter that runs a job through the real
+tool registry.</li>
+<li><code>service.rs</code> — the API&#39;s view: pause, resume, cancel, reload.</li>
+</ul>
+<p>Caps: <code>TASK_MAX_JOBS</code> (500) jobs per task, <code>TASK_SEGMENT_WALL_CLOCK_SECS</code>
+(3,600) per segment outside a turn, <code>TASK_CANCEL_GRACE_MS</code> (2,000) before a
+cancelled job is recorded <code>Interrupted</code> (outcome unknown) rather than <code>Failed</code>,
+<code>TASK_RESULT_INLINE_CHARS</code> (4,000) before a result becomes an artifact,
+<code>TASK_EVIDENCE_CHARS</code> (400) per evidence line. A task has its own cumulative
+<code>TaskBudget</code> that a resume never resets. <code>tests/crash.rs</code> and the <code>task-crash</code>
+binary exercise the crash path.</p>
+<h2 id="workspace-memory">Workspace memory</h2>
+<p><code>workspace_memory/</code> keeps what earlier tasks learned about a folder, apart from
+any task. The index is derived data under <code>&lt;data_dir&gt;/workspace-memory/</code>; the
+workspace is never touched, and a corrupt index is moved aside and rebuilt
+(<code>WORKSPACE_MEMORY_SCHEMA</code> 1).</p>
+<ul>
+<li><strong>Chunks</strong> carry the file, anchor and content hash they were read from.
+<strong>Knowledge items</strong> carry the sources they were derived from. A changed file
+makes the items naming it stale, and <code>recheck</code> clears staleness — not the
+passage of time.</li>
+<li><strong>Scanning</strong> (<code>scanner.rs</code>, <code>extract.rs</code>) skips secret-bearing names and
+private-key bodies, and inventories unsupported or binary files without
+pretending to have read them. A first sync extracts at most
+<code>MEMORY_SYNC_FILES</code> (96) files and reports the rest as pending; a fast sync
+rehashes at most <code>MEMORY_REHASH_SLICE</code> (64) unchanged files by content so a
+metadata-preserving edit is eventually caught.</li>
+<li><strong>Retrieval</strong> (<code>retrieval.rs</code>) is lexical — BM25 plus exact matches — never
+called semantic; no embedding model is loaded beside the engine. At most
+<code>MEMORY_QUERY_RESULTS</code> (8) hits and <code>MEMORY_EVIDENCE_CHARS</code> (2,400)
+characters of evidence are rendered, plus at most <code>MEMORY_KNOWLEDGE_LINES</code>
+(24) knowledge lines.</li>
+<li><strong>Caps</strong>: <code>MEMORY_MAX_FILES</code> (4,000), <code>MEMORY_MAX_FILE_BYTES</code> (2 MiB),
+<code>MEMORY_CHUNK_CHARS</code> (800), <code>MEMORY_MAX_CHUNKS_PER_FILE</code> (32),
+<code>MEMORY_MAX_CHUNKS</code> (30,000), <code>MEMORY_MAX_KNOWLEDGE</code> (400).</li>
+</ul>
+<h2 id="thinking-control-and-sampling">Thinking control and sampling</h2>
+<p><code>ReasoningEffort</code> (<code>crates/jynuu-core/src/config.rs</code>) has four levels, each with
+a fixed thinking budget: <code>off</code> 0, <code>low</code> 256, <code>medium</code> 768, <code>xhigh</code> 2,048 tokens.
+The level is chosen per message in the composer and applies to every call the
+turn makes — plan, repairs, step notes and answer alike. <code>off</code> is sent as
+<code>enable_thinking: false</code>; the template rejects it in <code>reasoning_effort</code>. The
+engine is started with <code>THINK_BUDGET_CEILING</code>, so no call thinks past it, and a
+call that exhausts its budget is told <code>THINK_BUDGET_MESSAGE</code> to commit and
+answer. Sampling (<code>Sampling</code>) is the model card&#39;s: thinking and answer 1.0,
+agent JSON 0.6 with repetition penalty 1.05, instruct 0.7; <code>min_p</code> is passed
+explicitly.</p>
+<h2 id="subagent-and-question">Subagent and question</h2>
+<p><code>subagent</code> runs a delegated task in a child session and returns its result;
+<code>question</code> asks the user structured questions when the answer needs their
+input; <code>classify</code> asks a decision model over predicate, choice or score
+questions. <code>todowrite</code> replaces the session&#39;s todo list; <code>cd</code> changes the
+session&#39;s working directory for later steps when it stays inside the workspace.</p>
+<h2 id="where-to-look-in-the-code">Where to look in the code</h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The live turn loop</td>
+<td><code>crates/jynuu-agent/src/turn.rs</code></td>
+</tr>
+<tr>
+<td>The planned path, <code>AgentRun</code>, <code>class_of</code></td>
+<td><code>crates/jynuu-agent/src/agent.rs</code></td>
+</tr>
+<tr>
+<td>One constrained action call</td>
+<td><code>crates/jynuu-agent/src/action.rs</code></td>
+</tr>
+<tr>
+<td>Executing a tool call</td>
+<td><code>crates/jynuu-agent/src/orchestrator.rs</code></td>
+</tr>
+<tr>
+<td>Tool registry, activation, gates</td>
+<td><code>crates/jynuu-agent/src/registry.rs</code></td>
+</tr>
+<tr>
+<td>Presets and tool policy</td>
+<td><code>crates/jynuu-core/src/presets.rs</code></td>
+</tr>
+<tr>
+<td>Mode resolution</td>
+<td><code>crates/jynuu-core/src/modes.rs</code></td>
+</tr>
+<tr>
+<td>Acceptance probes</td>
+<td><code>crates/jynuu-agent/src/acceptance.rs</code></td>
+</tr>
+<tr>
+<td>Verification ladder and contract</td>
+<td><code>crates/jynuu-agent/src/{verification,contract}.rs</code></td>
+</tr>
+<tr>
+<td>Branches, batches, re-plan rules</td>
+<td><code>crates/jynuu-agent/src/{branch,replan,bindings}.rs</code></td>
+</tr>
+<tr>
+<td>Context layers, packing, epochs</td>
+<td><code>crates/jynuu-agent/src/context.rs</code>, <code>context/</code></td>
+</tr>
+<tr>
+<td>Loop guard, progress judge, meter</td>
+<td><code>crates/jynuu-agent/src/{loopguard,progress,meter}.rs</code></td>
+</tr>
+<tr>
+<td>Rollback and report</td>
+<td><code>crates/jynuu-agent/src/{rollback,report}.rs</code></td>
+</tr>
+<tr>
+<td>Run state and resume</td>
+<td><code>crates/jynuu-agent/src/run_state.rs</code></td>
+</tr>
+<tr>
+<td>Durable tasks</td>
+<td><code>crates/jynuu-agent/src/task/</code></td>
+</tr>
+<tr>
+<td>Workspace memory</td>
+<td><code>crates/jynuu-agent/src/workspace_memory/</code></td>
+</tr>
+<tr>
+<td>Background commands</td>
+<td><code>crates/jynuu-agent/src/background.rs</code></td>
+</tr>
+</tbody></table>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="architecture.html"><span>Previous</span><strong>Architecture</strong></a><a class="doc-pager-link next" href="ui.html"><span>Next</span><strong>The UI</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

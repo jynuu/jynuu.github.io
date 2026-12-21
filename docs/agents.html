@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AGENTS.md guide — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: AGENTS.md guide" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html" class="active" aria-current="page">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="agentsmd">AGENTS.md</h1>
+<p>Jynuu is a local-first desktop agent that runs one model at a time from a
+catalogue: Qwen4 35B A3B — the only shipped model. The whole app: an axum
+backend, a Leptos UI, a Tauri shell and the agent. No second implementation, no Python.</p>
+<h2 id="startup-workflow">Startup Workflow</h2>
+<p>Read in this order and stop as soon as the task is answerable:</p>
+<ol>
+<li>This file — the map, not the manual.</li>
+<li><code>progress.md</code> — what the last session actually ran, and what it left open.</li>
+<li><code>feature_list.json</code> — the one <code>in-progress</code> entry. That is the work.</li>
+<li><code>docs/README.md</code> — only when the task is about how a subsystem works; it
+indexes the architecture, agent, UI, protocol and development documents.</li>
+</ol>
+<p>Before writing code: the file you are about to change and the test that states
+its rule. A 200-line window beats a whole-file read; read whole only to edit.</p>
+<h2 id="context-budget">Context budget</h2>
+<p>The model has a 32k context; same discipline applies to reading the
+repository.</p>
+<table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Cap</th>
+<th>Enforced by</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>This file</td>
+<td>&lt; 20,000 chars</td>
+<td><code>wc -c AGENTS.md</code></td>
+</tr>
+<tr>
+<td>State files</td>
+<td><code>progress.md</code> &lt; 8,000 chars; <code>feature_list.json</code> one evidence line per feature</td>
+<td><code>wc -c progress.md</code></td>
+</tr>
+<tr>
+<td>Conversation replayed/fetched</td>
+<td>24,000 chars, then 4x in bytes</td>
+<td><code>HISTORY_BUDGET_CHARS</code>, <code>SessionStore::list_history</code></td>
+</tr>
+<tr>
+<td>Stored result / thinking</td>
+<td>8,000 / 12,000 chars</td>
+<td><code>STEP_RESULT_STORE_CHARS</code>, <code>THINKING_STORE_CHARS</code></td>
+</tr>
+<tr>
+<td>Command output</td>
+<td>2,000 lines / 50 KiB head+tail; 64,000 observation; full in <code>.jynuu/shell-output</code> (20 files, 64 MiB); 120 s / 600 s max, then background; <code>wait</code> 270 s</td>
+<td><code>shell::MAX_*</code>, <code>SHELL_OBSERVATION_CHARS</code>, <code>background.rs</code></td>
+</tr>
+<tr>
+<td>Evidence page</td>
+<td>1,500-token target / 3,000 max; 240 index; 2.5k/1.5k/400-char blocks, pointer per file</td>
+<td><code>EVIDENCE_PAGE_*</code>, <code>EVIDENCE_INDEX_TOKENS</code>, <code>context::pack</code></td>
+</tr>
+<tr>
+<td>Clipped artifacts</td>
+<td>256 KiB/result, 4 MiB/run, 64 MiB global, 16 KiB slice; handles stale on revision change</td>
+<td><code>ARTIFACT_*</code>, <code>context::artifact</code></td>
+</tr>
+<tr>
+<td>Session checkpoint</td>
+<td>600 tokens, 64 entries, 200-char line; coverage cursor; revision-checked commit</td>
+<td><code>CHECKPOINT_*</code>, <code>context::checkpoint</code></td>
+</tr>
+<tr>
+<td>Drafted file body</td>
+<td>12,000 tokens + thinking, 6 a turn</td>
+<td><code>MAX_TOKENS_DRAFT</code>, <code>MAX_DRAFTS_PER_TURN</code></td>
+</tr>
+<tr>
+<td>Draft file shown</td>
+<td>12,000 chars</td>
+<td><code>DRAFT_CONTEXT_CHARS</code></td>
+</tr>
+<tr>
+<td>Plan workspace listing</td>
+<td>1,200 chars</td>
+<td><code>WORKSPACE_NOTE_CHARS</code></td>
+</tr>
+<tr>
+<td><code>read</code></td>
+<td>2,000 lines / 50 KiB per page; 64,000 observation; folded page restored verbatim; working set window-scaled, 96,000 cap</td>
+<td><code>read::MAX_READ_LINES</code>, <code>read::MAX_READ_BYTES</code>, <code>READ_OBSERVATION_CHARS</code>, <code>CONTEXT_FILE_CONTEXT_CHARS</code>, <code>CONTEXT_FILE_EXCERPT_MIN_CHARS</code>, <code>MAX_EXTRACT_CHARS</code></td>
+</tr>
+<tr>
+<td>Acceptance probe on a step</td>
+<td>240 chars</td>
+<td><code>ACCEPTANCE_EVIDENCE_CHARS</code>, <code>acceptance::apply</code></td>
+</tr>
+<tr>
+<td>Fan-out items per turn</td>
+<td>256</td>
+<td><code>FANOUT_MAX_ITEMS</code>, <code>Fanout::split</code></td>
+</tr>
+<tr>
+<td>Tasks per request / task plans</td>
+<td>8 / 2</td>
+<td><code>MAX_TASKS</code>, <code>planner::task_goals</code>; <code>BRANCH_DRAFTS</code>, <code>agent::draft_branch</code></td>
+</tr>
+<tr>
+<td>Steps one task may plan</td>
+<td>its share of the turn</td>
+<td><code>branch::share</code></td>
+</tr>
+<tr>
+<td>Calls per turn / wall clock</td>
+<td>unlimited; env or <code>run.call_ceiling</code> sets a cap</td>
+<td><code>MAX_MODEL_CALLS_PER_TURN</code>, <code>TURN_WALL_CLOCK_SECS</code>, <code>meter::Meter</code></td>
+</tr>
+<tr>
+<td>Events log rotate / runs kept</td>
+<td>1 MiB / 20</td>
+<td><code>EVENTS_MAX_BYTES</code>, <code>RUN_STATE_KEEP</code>, <code>run_state::prune</code></td>
+</tr>
+<tr>
+<td>Job attempts</td>
+<td>3</td>
+<td><code>RETRIES_PER_JOB</code>, the ladder in <code>agent::run</code></td>
+</tr>
+<tr>
+<td>Size-refusal retries</td>
+<td>2</td>
+<td><code>MAX_SIZE_REFUSAL_RETRIES</code>, <code>agent::draft_plan</code></td>
+</tr>
+<tr>
+<td>Identical failures / repeated successes: speak / refuse</td>
+<td>2 / 3</td>
+<td><code>LOOP_ADVISE_AT</code>, <code>LOOP_REFUSE_AT</code>, <code>REPEAT_ADVISE_AT</code>, <code>REPEAT_REFUSE_AT</code>, <code>loopguard::{before_call,repeat_verdict}</code></td>
+</tr>
+<tr>
+<td>Look-only streak</td>
+<td>5; read-only shell lines count</td>
+<td><code>LOOK_ONLY_STREAK</code>, <code>loopguard::is_look</code>, <code>shell::reads_only</code></td>
+</tr>
+<tr>
+<td>Stalled rounds / progress review</td>
+<td>2; review 300 tokens, 12 rows</td>
+<td><code>STALL_ROUNDS</code>, <code>PROGRESS_REVIEW_TOKENS</code>, <code>REVIEW_ROWS</code>, <code>loopguard::after_review</code>, <code>progress::review</code></td>
+</tr>
+<tr>
+<td>Truncated action reply</td>
+<td>2 continuations, then stop</td>
+<td><code>TRUNCATION_CONTINUATIONS</code>, <code>turn::ask_action</code></td>
+</tr>
+<tr>
+<td>Plan batch growth</td>
+<td>3x preset step budget</td>
+<td><code>REPLAN_MAX_GROWTH</code>, <code>replan::check_batch</code></td>
+</tr>
+<tr>
+<td>Regressions before rollback</td>
+<td>3</td>
+<td><code>ROLLBACK_AFTER_REGRESSIONS</code>, <code>rollback::after_job</code></td>
+</tr>
+<tr>
+<td>Re-probes / backups per job</td>
+<td>4</td>
+<td><code>REGRESSION_REPROBE_CAP</code>, <code>rollback</code></td>
+</tr>
+<tr>
+<td>Masking epoch: steps / early-end share</td>
+<td>10 / 60%</td>
+<td><code>MASK_WINDOW_TURNS</code>, <code>MASK_EPOCH_TOKEN_FRACTION</code>, <code>context::Epoch</code></td>
+</tr>
+<tr>
+<td>Recitation at call end</td>
+<td>400 chars</td>
+<td><code>RECITATION_CHARS</code>, <code>context::recitation</code></td>
+</tr>
+<tr>
+<td>Task jobs / workers / segment clock</td>
+<td>500 / 4 / 1 h</td>
+<td><code>TASK_MAX_JOBS</code>, <code>TASK_WORKERS</code>, <code>TASK_SEGMENT_WALL_CLOCK_SECS</code></td>
+</tr>
+<tr>
+<td>Job result / evidence inline</td>
+<td>4,000 / 400 chars</td>
+<td><code>TASK_RESULT_INLINE_CHARS</code>, <code>TASK_EVIDENCE_CHARS</code></td>
+</tr>
+<tr>
+<td>Checkpoints/tasks/events/cancel</td>
+<td>8 / 40 / 1 MiB / 2 s</td>
+<td><code>TASK_CHECKPOINTS_KEEP</code>, <code>TASK_STORE_KEEP</code>, <code>TASK_EVENTS_MAX_BYTES</code>, <code>TASK_CANCEL_GRACE_MS</code></td>
+</tr>
+<tr>
+<td>Workspace memory</td>
+<td>4k files / 2 MiB / 30k chunks / 400 knowledge / 800-char / 96 sync / 64 rehash / 8 hits / 2.4k evidence</td>
+<td><code>MEMORY_*</code>, <code>workspace_memory/</code></td>
+</tr>
+<tr>
+<td>Context pressure</td>
+<td>margin ceil(W/16) in 512..2048; target 65%, trigger 85%, recent min(3072,I/6), stub 240, pinned &lt;= history/3</td>
+<td><code>CONTEXT_*</code>, <code>HISTORY_PINNED_SHARE</code>, <code>context::{budget,compress}</code></td>
+</tr>
+<tr>
+<td>Summary compaction (OpenCode 2.6.4)</td>
+<td>ceiling W - max(15%, 16k); keep min(15k, 40% ceiling); clip 2,000; tool output 1,250; retry 0.85/0.7/0.5/0.35</td>
+<td><code>context::compaction</code></td>
+</tr>
+<tr>
+<td>Context recovery</td>
+<td>one retry &lt;=75% previous, no streamed output, answer reserved</td>
+<td><code>meter::retry_allowed</code>, <code>AdmittingEngine::with_retry</code></td>
+</tr>
+<tr>
+<td>Context controls</td>
+<td>usage/headroom; compact/pin/unpin/forget; notes off (512/6x400)</td>
+<td><code>ContextPolicy</code>, <code>context_control</code>, <code>checkpoint</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Select, do not dump.</strong> Narrow search, then a line window.</li>
+<li><strong>Compress on write.</strong> A finding read again goes into <code>progress.md</code> as one line with its command.</li>
+<li><strong>Name, do not paste.</strong> Reference <code>path:line</code>; a paste spends the context twice.</li>
+<li><strong>Caps live in code.</strong> Raising one means changing <code>jynuu-core/src/config.rs</code>
+and this table in the same change; a cap that exists only here is a comment.</li>
+<li><strong>One fact, one owner.</strong> <code>feature_list.json</code> owns status/evidence,
+<code>progress.md</code> owns what a session did/decided and what is next, <code>docs/</code> owns
+how the system works. The others name the id; two copies will disagree.</li>
+<li><strong>Route by task, not by curiosity:</strong></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Read first</th>
+<th>Leave alone</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Model lifecycle, RAM, GPU</td>
+<td><code>crates/jynuu-llm/src/{llama_server,manager}.rs</code></td>
+<td><code>ui/</code>, <code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>A turn&#39;s behaviour</td>
+<td><code>crates/jynuu-api/src/ws.rs</code>, <code>crates/jynuu-agent/src/{turn,agent}.rs</code></td>
+<td><code>src-tauri/</code>, <code>bin/</code></td>
+</tr>
+<tr>
+<td>Planner or tools</td>
+<td><code>crates/jynuu-agent/src/{planner,orchestrator}.rs</code></td>
+<td><code>crates/jynuu-store</code></td>
+</tr>
+<tr>
+<td>Fan-out, acceptance, report</td>
+<td><code>crates/jynuu-agent/src/{fanout,acceptance,report}.rs</code>, <code>crates/jynuu-core/src/fanout.rs</code></td>
+<td><code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>A run&#39;s state, resume, the events log</td>
+<td><code>crates/jynuu-agent/src/run_state.rs</code></td>
+<td><code>crates/jynuu-store</code> (a run is not a conversation)</td>
+</tr>
+<tr>
+<td>A durable task, its jobs, the scheduler, a crash</td>
+<td><code>crates/jynuu-agent/src/task/</code>, <code>tests/crash.rs</code></td>
+<td><code>crates/jynuu-llm</code></td>
+</tr>
+<tr>
+<td>Pause, resume, cancel from the window</td>
+<td><code>task/service.rs</code>, <code>jynuu-api/src/{ws,recorder}.rs</code></td>
+<td><code>agent.rs</code></td>
+</tr>
+<tr>
+<td>Documents</td>
+<td><code>crates/jynuu-office/src/{deck,docx,workbook}.rs</code></td>
+<td><code>models/</code>, <code>target/</code></td>
+</tr>
+<tr>
+<td>UI</td>
+<td><code>ui/src/components/app.rs</code>, <code>crates/jynuu-protocol/src/lib.rs</code></td>
+<td><code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>Launcher, ports, env</td>
+<td><code>crates/jynuu-core/src/config.rs</code></td>
+<td><code>ui/</code></td>
+</tr>
+<tr>
+<td>Thinking control, model tier</td>
+<td><code>crates/jynuu-core/src/{profile,gguf}.rs</code></td>
+<td><code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>Which models exist, download, shards</td>
+<td><code>crates/jynuu-core/src/catalog.rs</code></td>
+<td><code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>Engine flags, RAM, threads</td>
+<td><code>crates/jynuu-llm/src/{hardware,llama_server}.rs</code></td>
+<td><code>ui/</code></td>
+</tr>
+<tr>
+<td>Code work, mode routing, triage</td>
+<td><code>crates/jynuu-agent/src/tools/code.rs</code>, <code>jynuu-core/src/{modes,triage,presets}.rs</code></td>
+<td><code>crates/jynuu-office</code></td>
+</tr>
+<tr>
+<td>What a folder is, and what was learned about it</td>
+<td><code>crates/jynuu-agent/src/workspace_memory/</code></td>
+<td><code>crates/jynuu-store</code></td>
+</tr>
+</tbody></table>
+<h2 id="layout">Layout</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What lives there</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>crates/jynuu-protocol</code></td>
+<td>the wire contract: <code>ServerEvent</code>, <code>ClientEvent</code>, <code>Plan</code>, <code>ToolInfo</code> — one enum, both sides</td>
+</tr>
+<tr>
+<td><code>crates/jynuu-core</code></td>
+<td>config, the model catalogue (<code>catalog.rs</code>: families, shards, download URLs), presets, mode resolution, token cleaner, GPU probe</td>
+</tr>
+<tr>
+<td><code>crates/jynuu-llm</code></td>
+<td><code>InferenceEngine</code>, the <code>llama-server</code> child, mock engine, <code>ModelManager</code></td>
+</tr>
+<tr>
+<td><code>crates/jynuu-store</code></td>
+<td>SQLite sessions, messages, plans, activity</td>
+</tr>
+<tr>
+<td><code>crates/jynuu-agent</code></td>
+<td>planner → (agent ⇄ tools) → answer, registry, transport, tools, durable tasks (<code>task/</code>), workspace memory</td>
+</tr>
+<tr>
+<td><code>crates/jynuu-office</code></td>
+<td><code>.pptx</code> / <code>.docx</code> / <code>.xlsx</code> / PDF writers and the package validator</td>
+</tr>
+<tr>
+<td><code>crates/jynuu-api</code></td>
+<td>axum routes, <code>/ws</code>, static UI, SPA fallback</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>the documentation set (<code>README.md</code> is the index) and its screenshot</td>
+</tr>
+<tr>
+<td><code>ui/</code></td>
+<td>Leptos CSR app, its own workspace, built by <code>trunk</code></td>
+</tr>
+<tr>
+<td><code>src-tauri/</code></td>
+<td>desktop shell that starts the server and points a window at it</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td><code>fetch-llama-server</code>, <code>fetch-model</code>, <code>dev</code>, <code>setup</code>, <code>render-check</code> (<code>.ps1</code> / <code>.sh</code>)</td>
+</tr>
+<tr>
+<td><code>assets/brand/</code></td>
+<td>the Jynuu logo (<code>jynuu-logo.png</code>), square icon (<code>jynuu-icon.png</code>) and <code>.ico</code></td>
+</tr>
+<tr>
+<td><code>ui/assets/</code></td>
+<td>web-sized brand files copied into <code>ui/dist</code> by trunk: <code>jynuu-icon.png</code>, <code>jynuu-logo.png</code>, <code>jynuu-mark.png</code> (rail brand head), <code>jynuu-hero.png</code> (empty-state art, the full transparent logo), <code>waves.svg</code> / <code>waves-rail.svg</code> (workspace and rail background ribbons)</td>
+</tr>
+</tbody></table>
+<p>The product is <strong>Jynuu</strong>: <code>APP_NAME</code> in <code>crates/jynuu-core/src/config.rs</code>, the
+Tauri <code>productName</code>/<code>identifier</code> (<code>com.jynuu.desktop</code>), and the UI title. Every
+env var is <code>JYNUU_*</code>, the data dir is <code>%APPDATA%/jynuu</code>, the per-workspace tool
+config is <code>.jynuu-tools.json</code>, and workspace scratch is <code>.jynuu/</code>. <strong>GGUF stays
+where it names the model file format</strong> (<code>crates/jynuu-core/src/gguf.rs</code>, <code>.gguf</code>
+paths, <code>llama-gguf-split.exe</code>); it is not a brand token.</p>
+<h2 id="how-the-app-works">How the app works</h2>
+<ul>
+<li>One binary serves everything; the Tauri window and the browser tab run the
+same UI against the same API.</li>
+<li>A normal turn is a model-led tool loop (<code>Agent::run_loop</code> in <code>turn.rs</code>): one
+constrained action call chooses one tool call or a finish, and the result is
+appended as an observation. No plan is written before the work. Direct
+questions and deterministic fan-out keep the planned path (<code>Agent::run</code>), and
+the planned path stays for rollback and its tests.</li>
+<li>A plan is a tree; the unit of late planning is the branch. Later tasks are
+<code>Branch</code> nodes drafted when the run reaches them, with that task alone in
+view. <code>branch::graft</code> inserts children <em>immediately after</em> their branch, so no
+earlier step is renumbered and a <code>STEP_&lt;n&gt;.result</code> binding keeps its meaning.</li>
+<li><strong>A turn runs one node at a time; a task does not.</strong> The scheduler in <code>task/</code>
+runs independent <em>tool</em> jobs concurrently (<code>TASK_WORKERS</code>), with claims that
+keep two writes of one file apart and one <code>Inference</code> claim that serializes
+every decode. The model is still called on one path: a job never starts a
+second engine, and a job the controller has not decided yet is not a job the
+scheduler may run.</li>
+<li>A step may name <code>STEP_&lt;n&gt;.result</code> as a parameter&#39;s value: the whole result of
+an earlier finished step, substituted when the step runs (<code>bindings</code>). It is
+how a plan names text an earlier step produced before the anchor exists.</li>
+<li>Evidence is scoped to the node: a call inside a task sees that task&#39;s results,
+the results its parameters name, every failure from any task, and one digest
+line per other task (<code>context::scope_of</code>). The masking window moves only at a
+node boundary (<code>Epoch::at_boundary</code>), so the engine&#39;s prefix cache survives.</li>
+<li>A turn is bounded by calls and the clock, not by steps. <code>meter::Meter</code> counts
+through <code>MeteredEngine</code>, which only counts - a refusal would arrive as an
+error inside a retry ladder that does not understand it. One call is reserved
+for the answer (<code>work_room</code>). A ceiling ends the turn as <code>RunStatus::Stopped</code>:
+not done, not failed, resumable. A <em>task</em> has its own cumulative budget
+(<code>TaskBudget</code>) that a resume never resets.</li>
+<li>Reads run, edits run, <code>shell</code> and mutating <code>git</code> calls wait for
+approval, and the card carries the diff the call would apply. One exception,
+chosen per message: <code>full_access</code> lets commands and deletions in <em>this</em> folder
+run unasked, is shown in red while on, and resets on a folder change.</li>
+<li>Every path is resolved against the workspace root; escapes are refused.</li>
+<li>Two kinds of work share one agent. A workspace holding source code resolves to
+<code>code</code> rather than an Office preset, because every Office preset blocks the
+shell and &quot;make a deck from this repo&quot; is one turn of a session that also
+compiles. <code>presets::blocked_for</code> lifts that block when an Office mode is named
+in a code workspace.</li>
+<li><code>llama-server</code> is a managed child spoken to over HTTP/SSE. Never start a
+second engine: <code>ModelManager</code> owns the one lock.</li>
+<li>That child is not tied to this process on Windows or Unix: the pid file is
+the recovery path. <code>reap_orphan</code> kills only a <code>llama-server</code> whose parent is
+gone, and the exit hook stops it by pid without waiting on a manager lock.</li>
+<li><code>catalog.rs</code> owns what may be loaded, downloaded and sized. A file belongs to
+a <em>family</em>, which is what the gate accepts; a model is a <em>set of files</em>,
+because a 35B GGUF ships in shards and llama.cpp opens only the first. The gate
+refuses any shard but the first, the picker shows one row per model, and a
+model is present only when every file is.</li>
+<li>The engine is sized before it starts: <code>hardware::fit_context</code> gives the KV
+cache a share of the RAM left after the weights; the smaller of that and
+<code>JYNUU_CONTEXT</code> is what <code>-c</code> gets. Weights that do not fit are refused with
+the shortfall, not paged. Threads are the physical core count capped at
+<code>MAX_THREADS</code>; a typed count wins. Weights are <code>catalog::model_bytes</code>, which
+adds the shards up.</li>
+<li>The model says what it can be asked for. <code>profile::profile_for</code> walks the GGUF
+header (<code>gguf::read_header</code>) and reads the chat template: one that never
+mentions <code>reasoning_effort</code> ignores the setting, so <code>/api/thinking</code> offers only
+the rungs the model can tell apart. The profile also carries the size tier.</li>
+</ul>
+<h2 id="rules-that-are-tested">Rules that are tested</h2>
+<ul>
+<li><strong>No Python.</strong> No tool, script, build step or doc may need an interpreter or a
+<code>pip</code> package. <code>registry::tests::nothing_shipped_needs_a_python_interpreter</code>
+enforces it, and <code>run_python</code> must not come back.</li>
+<li><strong>Documents are the point.</strong> The writers emit real OOXML/PDF with no
+third-party library, and each validates its output the way a viewer does
+(<code>jynuu_office::ooxml::problems</code>), deleting what a viewer would repair.</li>
+<li><strong>The WebSocket vocabulary is stable.</strong> <code>jynuu-protocol</code> is a contract with
+the UI; add variants, do not rename or repurpose them.</li>
+<li><strong>Tools are listed even when missing.</strong> Unported tools appear in <code>/api/tools</code>
+with <code>available: false</code> so Settings can explain the gap.</li>
+<li>The tool surface is gated four ways (defaults, presets, UI <code>active_tools</code>,
+approvals) — <code>registry::tests::*_reach_the_model_through_all_four_gates</code> are
+the reference.</li>
+<li><strong>The tool surface is the ported OpenCode set.</strong> <code>opencode::tools()</code> ships
+read, write, edit, patch, grep, glob, shell and the rest; <code>RETIRED_TOOLS</code>
+names the legacy tools it replaces, skipped in <code>ToolRegistry::new</code>.</li>
+<li><strong>A deletion is undoable.</strong> <code>delete_file</code> backs the file into <code>_backups</code>
+first, so <code>restore_file</code> can undo it; it is also the one write that asks,
+because a deletion has no diff to read.</li>
+<li><strong>Memory is spent on purpose.</strong> Tests cover the history budget and the file
+read cap, so an uncapped path is a failing build, not a slow afternoon.</li>
+<li><strong>A plan carries intent; a body is written when the step runs.</strong> A tool naming
+<code>Tool::drafted_parameter</code> may be planned without it, and <code>agent::draft_step</code>
+writes it against <code>MAX_TOKENS_DRAFT</code>. <code>planner::validate_call</code> reads the tool&#39;s
+schema for what is required and exempts only that.</li>
+<li><strong>A failed step is evidence.</strong> <code>collect_evidence</code> reports it with its error,
+so the answer cannot describe work that did not happen; a failed call is
+rewritten once by <code>planner::repair_after_failure</code>, never re-run with the
+arguments that just failed.</li>
+<li><strong>A model is all of its files.</strong> A download writes <code>.part</code> and renames when
+the body is whole; a model with a file missing is refused by name.
+<code>catalog::tests</code>, <code>download::tests</code>.</li>
+</ul>
+<h2 id="checks">Checks</h2>
+<p><code>./init.sh</code> runs the Rust half and skips optional UI steps with a named reason,
+so a missing <code>trunk</code> never hides a test failure. Setting <code>JYNUU_REQUIRE_UI=1</code>
+makes a skip a failure: exit 0 has to mean &quot;checked&quot;, not &quot;not installed&quot;.</p>
+<pre><code class="language-bash">./init.sh
+</code></pre>
+<pre><code class="language-powershell">cargo test --workspace
+cargo check --workspace
+cd ui; cargo check --target wasm32-unknown-unknown
+cd ui; trunk build --release
+.\scripts\render-check.ps1 -Path .\agent_workspace
+</code></pre>
+<p>The last line is optional: with LibreOffice it renders every Office file to PDF
+and fails on an empty one; without it, it reports a skip. Validation proves a
+package is self-consistent, not that a viewer draws it.</p>
+<p>Tests are headless: no model, no network, no UI. A machine without the GGUF can
+run everything with <code>JYNUU_MOCK_MODEL=1</code>. The server runs on <code>127.0.0.1:8731</code>
+(<code>JYNUU_PORT</code>), the workspace defaults to <code>./agent_workspace</code>
+(<code>JYNUU_WORKSPACE</code>), and models are looked for in <code>./models</code>.</p>
+<p>A benchmark number is worth what produced it, so <code>eval</code> refuses a stale binary
+(<code>--allow-stale</code>) or an impossible checker (<code>--allow-impossible</code>). The result carries commit, dirty files, model and
+build time; a failing task dumps its steps whole. <code>task-bench</code> compares
+<code>workers: 1</code> against <code>4</code> over real tools, after warm-up and by median, and
+reports no speed-up where work is sequential.</p>
+<h2 id="definition-of-done">Definition of Done</h2>
+<p>A change is done only when all four hold; evidence goes in <code>progress.md</code>:</p>
+<ul>
+<li><input disabled="" type="checkbox"> The most specific check covering it ran after the last edit, and its exit
+status is quoted rather than summarised.</li>
+<li><input disabled="" type="checkbox"> <code>cargo test --workspace</code> and <code>cargo check --workspace</code> pass, or the one
+failure is named with its output.</li>
+<li><input disabled="" type="checkbox"> The rule it encodes is a test; where it cannot be, the reason sits next to
+the code.</li>
+<li><input disabled="" type="checkbox"> Any cap, budget or resource invariant it touches is updated in code and in
+the table above, together.</li>
+</ul>
+<h2 id="stay-in-scope">Stay in scope</h2>
+<ul>
+<li><strong>One feature at a time.</strong> Work on the single <code>in-progress</code> entry in
+<code>feature_list.json</code>. Anything else you notice becomes a <code>not-started</code> entry
+with a <code>dependencies</code> edge, not part of this change.</li>
+<li>Scope is the entry&#39;s description and its done criteria, not the surrounding
+code: no renames, refactors, dependency bumps or &quot;while I am here&quot; polish.</li>
+<li>A defect found outside the feature is reported with <code>path:line</code> and left for
+its own turn.</li>
+</ul>
+<h2 id="end-of-session">End of Session</h2>
+<p>Before ending, so the next session starts clean and restartable:</p>
+<ol>
+<li>Set the feature&#39;s <code>status</code> to <code>done</code> and put the command with its result in
+<code>evidence</code>.</li>
+<li>Rewrite the <code>Current State</code> and <code>What&#39;s Next</code> block of <code>progress.md</code>. That
+block is the next session&#39;s first read.</li>
+<li>Put what is unfinished in the <code>What&#39;s Next</code> section of <code>progress.md</code>:
+blockers, files, the recommended next step.</li>
+<li>Stop what you started: no <code>jynuu-server</code> or <code>llama-server</code> left running, no
+temp files in the tree.</li>
+</ol>
+<h2 id="conventions">Conventions</h2>
+<ul>
+<li>Keep the existing dependencies and configuration; add a crate or dependency
+only when the feature needs it.</li>
+<li>Prefer a test that states the rule over a comment that describes it.</li>
+<li>Write in the project&#39;s voice: plain declarative comments that say why the code
+is shaped this way, not what each line does.</li>
+<li><code>docs/</code> is the documentation set: <code>ARCHITECTURE.md</code>, <code>AGENT.md</code>, <code>UI.md</code>,
+<code>PROTOCOL.md</code>, <code>DEVELOPMENT.md</code>, indexed by <code>docs/README.md</code>. When behaviour
+changes, update the page that describes it in the same change.</li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="benchmarks-directory.html"><span>Previous</span><strong>Benchmarks directory</strong></a><a class="doc-pager-link next" href="security.html"><span>Next</span><strong>Security</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

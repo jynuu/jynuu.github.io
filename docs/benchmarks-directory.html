@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Benchmarks directory — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Benchmarks directory" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html" class="active" aria-current="page">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="benchmarks">Benchmarks</h1>
+<p>Every number in this directory was measured on the machine below, with the
+engine&#39;s own timings, on the model this app ships. Nothing is estimated.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/benchmarks/01-gpu-context.md">01-gpu-context.md</a></td>
+<td>How fast does the card decode at 4k → 1M, and what does the KV type buy?</td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/benchmarks/02-cpu-context.md">02-cpu-context.md</a></td>
+<td>The same sweep with no device at all.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/benchmarks/03-cpu-kv-depth.md">03-cpu-kv-depth.md</a></td>
+<td>Does q8_0 or q4_0 KV <em>hurt</em> on a CPU once the cache is actually full?</td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/benchmarks/04-long-context-100k.md">04-long-context-100k.md</a></td>
+<td>100,000 real tokens behind the cursor: does the speed hold?</td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/benchmarks/05-gpu-mechanism.md">05-gpu-mechanism.md</a></td>
+<td>Three probes that separate the expert cache from the KV location.</td>
+</tr>
+</tbody></table>
+<p><code>raw/</code> holds the unedited tables the write-ups are derived from.</p>
+<h2 id="machine">Machine</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GPU</td>
+<td>RTX 4060, 8188 MiB VRAM</td>
+</tr>
+<tr>
+<td>RAM</td>
+<td>31.7 GiB, 2 × 16 GB DDR5-5600 (~89 GB/s peak)</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>i5-13400, 10 physical cores (6P + 4E), 16 threads</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>llama.cpp b12977 (win-cuda-12.4-x64)</td>
+</tr>
+<tr>
+<td>Model</td>
+<td><code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code></td>
+</tr>
+<tr>
+<td>Weights</td>
+<td>32.76 GiB, 56.38 B params, ~3 B active per token</td>
+</tr>
+<tr>
+<td>Model context</td>
+<td><code>n_ctx_train = 1048576</code> (1M)</td>
+</tr>
+<tr>
+<td>KV layout</td>
+<td><code>n_head_kv = 2</code>, <code>n_embd_head_k/v = 256</code>, KV on 10 of 41 layers</td>
+</tr>
+</tbody></table>
+<p>The weights are 32.76 GiB and the machine has 31.7 GiB. <strong>The model does not fit
+in RAM</strong>, on either path. That is not an accident of these tests; it is the
+situation several of them describe.</p>
+<h2 id="shared-flags">Shared flags</h2>
+<p>Held constant so the only variables are <strong>context</strong> and <strong>KV type</strong>:</p>
+<pre><code>--load-mode mmap --lazy-mode on -fa on -np 1 --jinja --no-webui
+--spec-type draft-mtp --spec-draft-n-max 2
+</code></pre>
+<p>GPU runs add <code>-ngl 99 -t 8 -tb 8 --n-cpu-moe 40</code>; CPU runs replace that with
+<code>--device none -ngl 0 --no-kv-offload --no-op-offload -t 10 -tb 10</code>.</p>
+<h2 id="measurement-rules">Measurement rules</h2>
+<ul>
+<li>Decode rate is <code>predicted_per_second</code> from the engine&#39;s own timings, never a
+wall clock around the HTTP call.</li>
+<li>The first generation after a load is always slowest — cold page cache — so it
+is discarded and the reported range is the warm runs.</li>
+<li>Each row is a fresh load. Rows are not chained, so a slow row cannot be blamed
+on the row before it.</li>
+<li><strong>This machine drifts.</strong> Decode rate on identical flags has varied by up to 40%
+between sessions. Only ratios measured back to back are trustworthy; absolute
+numbers across sessions are not. Where a file compares against another file&#39;s
+numbers, it says so.</li>
+<li>Rows marked &quot;at position ~30&quot; decode from a short prompt with
+<code>cache_prompt: false</code>: the cache is allocated but not read. That measures what
+the <em>allocation</em> costs, which is what a fresh agent turn pays. Rows marked &quot;at
+depth&quot; prefilled the cache for real first.</li>
+</ul>
+<h2 id="derived-quantities">Derived quantities</h2>
+<p><strong>KV footprint per token (f16)</strong> is 20,480 bytes — 2 heads × 2 (K and V) × 256
+elements × 2 bytes × 10 layers, plus a fixed 68 MiB recurrent state. q8_0 is
+34/64 of that (10,880 B) and q4_0 is 18/64 (5,760 B), from the block sizes in
+<code>ggml</code>. The walk that reads these numbers out of a real file is
+<code>crates/jynuu-core/src/gguf.rs</code>, asserted against the model by the ignored test
+in <code>crates/jynuu-core/src/tensors.rs</code>.</p>
+<p><strong>Active weights per token</strong> are taken as ~1.7 GiB: 3 B of 56 B parameters at
+4.5 bits per weight. It is an estimate used only for arithmetic in the
+write-ups; every tok/s figure it appears beside is measured.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>Engine: llama.cpp <code>b12977</code>, commit <code>1579b0254</code>, the <code>win-cuda-12.4-x64</code>
+release in <code>bin/</code>. <code>llama-server --version</code> prints both.</li>
+<li>Model: the two-shard <code>Qwen4-35B-A3B-UD-Q4_K_M</code> release in <code>models/</code>. Shard 1
+is the file passed as <code>-m</code>; the engine opens the rest.</li>
+<li>Harnesses, in <code>scripts/</code> once they are promoted out of <code>/tmp</code>:
+<code>cpu-bench.sh</code> (context sweep), <code>cpu-kv-deep.sh</code> (depth at 31k),
+<code>long-context.sh</code> (depth at 100k), <code>gpu-probe.sh</code> (mechanism probes).</li>
+<li>Raw output: <code>raw/*.tsv</code>. Engine logs are not kept — they are 100+ MB of mmap
+traces; the timings they produced are in the tables.</li>
+<li>No third-party benchmarks or published numbers are cited anywhere. Every
+comparison is against a run from this repository.</li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="benchmarks-long-context-config.html"><span>Previous</span><strong>Long-context configuration</strong></a><a class="doc-pager-link next" href="agents.html"><span>Next</span><strong>AGENTS.md guide</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

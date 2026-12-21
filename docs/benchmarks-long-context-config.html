@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Long-context configuration — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Long-context configuration" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html" class="active" aria-current="page">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="configuration-exact-cpugpu-split-used-in-every-gpucpu-run">Configuration: exact CPU/GPU split used in every GPU+CPU run</h1>
+<blockquote>
+<p><strong>Two profiles exist.</strong> The sections below describe the <strong>legacy</strong> profile
+(<code>-Profile legacy</code>): a fixed <code>-ngl 8</code> layer split with llama.cpp defaults
+everywhere else. It is what the existing <code>results.csv</code> rows were measured
+with. The default profile is now <strong><code>best</code></strong>, described in
+&quot;Best MoE profile (default, measured 2026-12-15)&quot; at the end of this file;
+it is 3.5× faster at generation and is the configuration a fair benchmark of
+this MoE has to use.</p>
+</blockquote>
+<p>This file records precisely how work was divided between CPU and GPU. It is
+not a tuning log: the GPU configuration below was selected <strong>once</strong>, before
+the context sweep, and used unchanged for every context length.</p>
+<h2 id="commands-the-only-server-arguments-ever-passed">Commands (the only server arguments ever passed)</h2>
+<pre><code>CPU-only:   llama-server -m &lt;model.gguf&gt; -c &lt;ctx&gt; -ngl 0 -np 1 --host 127.0.0.1 --port 18731
+GPU + CPU:  llama-server -m &lt;model.gguf&gt; -c &lt;ctx&gt; -ngl 8 -np 1 --host 127.0.0.1 --port 18731
+</code></pre>
+<p>Everything not listed is the llama.cpp default (build 12977): batch sizes
+(2048 / 512), threads (10 = physical cores), f16 KV cache, mmap weights,
+default KV placement. No <code>--rope-scaling</code>, <code>--yarn-*</code>, <code>-ot</code> (tensor
+overrides / expert placement), <code>--tensor-split</code>, <code>-ctk/-ctv</code> (KV
+quantization), or <code>--spec-*</code> flags were passed in any run.</p>
+<h2 id="what--ngl-8-places-on-the-gpu-measured-not-assumed">What <code>-ngl 8</code> places on the GPU (measured, not assumed)</h2>
+<p>A verification load of the exact GPU command at <code>-c 8192 -lv 4</code> printed:</p>
+<pre><code>I load_tensors: offloading output layer to GPU
+I load_tensors: offloading 7 repeating layers to GPU
+I load_tensors: offloaded 8/42 layers to GPU
+I load_tensors:        CUDA0 model buffer size =  4171.83 MiB
+I load_tensors:        CPU_Mapped model buffer size = ... (28.6 GiB total across buffers)
+I add: tensor per_layer_token_embd.weight (size = 10986 MiB) lazy read enabled   (CPU)
+</code></pre>
+<p>Reading of that log, in llama.cpp layer-split order:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Device</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Output layer (<code>output.weight</code>, lm head)</td>
+<td><strong>CUDA0 (RTX 4060)</strong></td>
+<td>Counted as 1 of the 8</td>
+</tr>
+<tr>
+<td>Transformer blocks <code>blk.0</code> – <code>blk.6</code> (first 7 of 40)</td>
+<td><strong>CUDA0</strong></td>
+<td>Attention <strong>and</strong> all 256-expert MoE tensors of those blocks; no per-tensor overrides exist to move experts separately</td>
+</tr>
+<tr>
+<td>Transformer blocks <code>blk.7</code> – <code>blk.39</code> (33 blocks)</td>
+<td>CPU (ggml-cpu-alderlake)</td>
+<td>Includes all MoE experts of those blocks; weights mmap&#39;d from the two GGUF shards</td>
+</tr>
+<tr>
+<td><code>blk.40</code> (nextn/MTP block)</td>
+<td>—</td>
+<td>Present in file, reported &quot;unused tensor&quot; by this build, not executed</td>
+</tr>
+<tr>
+<td>Token embedding (<code>per_layer_token_embd.weight</code>, 10,986 MiB)</td>
+<td>CPU</td>
+<td>Lazy-read mmap buffer</td>
+</tr>
+<tr>
+<td>KV cache for GPU blocks</td>
+<td>CUDA0</td>
+<td>32 + 8 MiB at ctx 8192</td>
+</tr>
+<tr>
+<td>KV cache for CPU blocks</td>
+<td>CPU RAM</td>
+<td>128 + 32 MiB at ctx 8192</td>
+</tr>
+<tr>
+<td>Recurrent (SSM) state</td>
+<td>GPU blocks: CUDA0 8.38 MiB; CPU blocks: CPU 54.72 MiB</td>
+<td>This is a hybrid attention/SSM architecture (<code>qwen4exp</code>), so only attention blocks allocate KV</td>
+</tr>
+</tbody></table>
+<p><strong>Compute split:</strong> the GPU does <strong>not</strong> do all compute. For every token (and
+every prefill micro-batch), the compute graph runs blocks 0–6 on CUDA0,
+copies activations to the CPU, runs blocks 7–39 on the CPU, then runs the
+output layer back on CUDA0 for logits. Roughly 33 of 40 blocks — including
+the large majority of expert FLOPs — execute on the CPU. That is why
+GPU+CPU generation (11.9–14.8 tok/s at 8K) is only ~25% faster than
+CPU-only, not multiples faster.</p>
+<p><strong>KV cache:</strong> placement is the runtime default with no flags changing it:
+each block&#39;s KV cache lives on the same device as the block. Total KV at
+8192 tokens is 200 MiB ≈ 25 KiB/token (only attention blocks have KV;
+measured private-RAM slope across the sweep was 27–31 KiB/token, matching).
+At 512,000 tokens the CUDA0 KV share extrapolates to ~2.4 GiB, so weights
+(4,172 MiB) + CUDA KV (~2.4 GiB) + compute buffer (311 MiB) ≈ 7.0 GiB of the
+8,188 MiB VRAM — the GPU configuration is not VRAM-blocked at 500K by this
+extrapolation (labelled estimate; the 500K cell was not run, see README).</p>
+<h2 id="how-the-value-8-was-chosen-once-before-the-sweep">How the value 8 was chosen (once, before the sweep)</h2>
+<ol>
+<li><code>llama-fit-params -c 8192</code> was run first. It proposed <code>-ngl 42</code> <strong>plus</strong>
+<code>-ot ...=CPU</code> expert demotion for blocks 6–40. Expert demotion was
+rejected: this benchmark&#39;s protocol forbids expert-placement experiments.
+The fit nonetheless shows ~6 full blocks is what this VRAM holds with
+headroom.</li>
+<li>A probe load with plain <code>-ngl 8</code> at 8K context succeeded with 4,655 MiB
+VRAM used of 8,188 MiB (CUDA0 model buffer 4,171.83 MiB), leaving ~3.4 GiB
+headroom for KV growth at larger contexts.</li>
+<li><code>-ngl 8</code> was then frozen for all GPU+CPU cells. It was never adjusted per
+context, and no batch, thread, KV-type, or placement setting was changed
+between cells.</li>
+</ol>
+<p>Peak VRAM measured during the sweep confirms the headroom logic: 4,695 MiB
+(8K) → 4,817 MiB (32K) → 5,005 MiB (64K), i.e. VRAM growth is KV-only and
+slow because most KV sits in CPU RAM.</p>
+<h2 id="attention-on-gpu-mode-second-gpu-configuration-added-2026-12-15">Attention-on-GPU mode (second GPU configuration, added 2026-12-15)</h2>
+<p>At the user&#39;s direction the document-fill sweep uses a different GPU
+placement: <strong>attention tensors on the GPU, everything else in CPU RAM</strong>.
+Server arguments for the GPU configuration become:</p>
+<pre><code>llama-server -m &lt;model.gguf&gt; -c &lt;ctx&gt; -ngl 0 -ot &quot;blk\.[0-9]+\.attn_.*=CUDA0&quot; -np 1 --host 127.0.0.1 --port 18731
+</code></pre>
+<p>Verified by a <code>-lv 4</code> probe load of that exact command at <code>-c 8192</code>:</p>
+<pre><code>I load_tensors: offloading 0 repeating layers to GPU
+I load_tensors: offloaded 0/42 layers to GPU
+I load_tensors:        CUDA0 model buffer size =  1041.27 MiB
+I llama_kv_cache:        CPU KV buffer size =   160.00 MiB
+I llama_kv_cache:        CPU KV buffer size =    40.00 MiB
+I sched_reserve:      CUDA0 compute buffer size =   369.13 MiB
+</code></pre>
+<p>So: every block keeps its <code>attn_q / attn_k / attn_v / attn_output / attn_q_norm / attn_k_norm</code> tensors on CUDA0 (1,041 MiB total); all MoE
+expert tensors, SSM tensors, embeddings, and the output layer stay in
+CPU-mapped RAM; and the <strong>entire KV cache is CPU-resident</strong> (200 MiB at
+8K — placement did not follow the attention tensors to the GPU in this
+build). Measured peak VRAM in the 8K smoke cell: 1,671 MiB. Compute still
+crosses the PCIe boundary inside every block (attention on GPU, experts
+on CPU), rather than once per sequence as in the <code>-ngl 8</code> layer split.</p>
+<p>In the harness this mode is <code>-GpuOverride &#39;blk\.[0-9]+\.attn_.*=CUDA0&#39;</code>;
+result rows record it in <code>gpu_override</code> and resume keys include it, so
+<code>-ngl 8</code> rows and attention-mode rows never overwrite each other.</p>
+<h2 id="model-facts-used-above-gguf-header-probe-log">Model facts used above (GGUF header + probe log)</h2>
+<ul>
+<li><code>qwen4exp.context_length = 1048576</code> — trained context covers 200K/500K
+natively; no RoPE scaling/YaRN flags were passed (log: <code>rope scaling = linear</code>, the model&#39;s own setting).</li>
+<li>40 transformer blocks (+1 unused nextn block), 256 experts, 8 used per
+token, hidden 2048, 16 query heads / 2 KV heads, head_dim 256.</li>
+<li>Quantization <code>Q4_K - Medium</code> (UD-Q4_K_M), two shards, 32.77 GiB total.</li>
+</ul>
+<h2 id="best-moe-profile-default-measured-2026-12-15">Best MoE profile (default, measured 2026-12-15)</h2>
+<p><code>-Profile best</code> is the default of <code>scripts\long-context-bench.ps1</code>. Each side
+runs the placement that measured fastest on this machine (RTX 4060, 8,188 MiB
+VRAM; i5-13400, 10 physical cores; 31.7 GiB RAM), and both sides use the same
+KV cache type at the same context so the comparison is placement, not
+quantization.</p>
+<pre><code>CPU:  -ngl 0 --device none --no-kv-offload --no-op-offload -t 10 -tb 10
+      [--spec-type draft-mtp --spec-draft-n-max 2]
+GPU:  -ngl 99 --n-cpu-moe 40 --moe-cache-mib &lt;sized&gt; --load-mode mmap --lazy-mode on
+      -t 8 -tb 8 [--spec-type draft-mtp --spec-draft-n-max 2]
+both: -ctk/-ctv f16 to 64K, q8_0 at 128K, q4_0 from 200K  (-KvType auto)
+</code></pre>
+<p>Why each piece, with the measurement that earned it (8K document fill, warm
+repetition, 128 generated tokens):</p>
+<table>
+<thead>
+<tr>
+<th>configuration</th>
+<th align="right">prompt tok/s</th>
+<th align="right">gen tok/s</th>
+<th align="right">peak VRAM</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>legacy GPU <code>-ngl 8</code></td>
+<td align="right">433</td>
+<td align="right">14.8</td>
+<td align="right">4,695 MiB</td>
+</tr>
+<tr>
+<td><strong>best GPU</strong> (cache 4096, MTP)</td>
+<td align="right">544</td>
+<td align="right"><strong>53.5</strong></td>
+<td align="right">7,949 MiB</td>
+</tr>
+<tr>
+<td>best GPU, no MTP</td>
+<td align="right">569</td>
+<td align="right">37.9</td>
+<td align="right">7,263 MiB</td>
+</tr>
+<tr>
+<td>legacy &quot;cpu&quot; <code>-ngl 0</code></td>
+<td align="right">263–320</td>
+<td align="right">11.6–12.9</td>
+<td align="right">471 MiB</td>
+</tr>
+<tr>
+<td><strong>best CPU</strong> (<code>--device none</code>, MTP)</td>
+<td align="right">50</td>
+<td align="right"><strong>17.0</strong></td>
+<td align="right">0 MiB</td>
+</tr>
+<tr>
+<td>best CPU, no MTP</td>
+<td align="right">55</td>
+<td align="right">13.0</td>
+<td align="right">0 MiB</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong><code>--n-cpu-moe 40</code> is the whole trick.</strong> All 40 layers&#39; routed experts stay
+in RAM (they are 87.7% of the weights and only 8 of 256 fire per token);
+attention and every other dense tensor go to the card. <code>blk.40</code> is the MTP
+head and keeps its experts on the card — demoting 41 blocks instead of 40
+measured 5 tok/s slower.</li>
+<li><strong><code>--moe-cache-mib</code></strong> holds the hot demoted experts in VRAM. The harness
+sizes it from what is left after the dense tensors (2,881 MiB measured), the
+MTP draft context (~686 MiB) and the KV cache of that context, capped at
+4,096 MiB: 3,840 MiB at 8K, 3,392 at 32K, 2,752 at 64K and 128K, 2,944 at
+200K, 1,280 at 500K.</li>
+<li><strong>MTP drafting</strong> (<code>--spec-type draft-mtp --spec-draft-n-max 2</code>) is the
+model&#39;s own head as its draft: 37.9 → 53.5 tok/s on the GPU side and
+13.0 → 17.0 on the CPU side. <strong>Caveat:</strong> this benchmark&#39;s corpus is cycled
+text, so acceptance is 84/86 = 98%; prose accepts far fewer drafts and the
+gain there is smaller.</li>
+<li><strong>KV type per context</strong> follows the earlier long-context measurements: f16
+to 64K, q8_0 at 128K (30.2 against 24.8 tok/s at 100K), q4_0 from 200K
+(29.3 against 4.7) — q4_0 is the only type that keeps a 500K KV cache on an
+8 GiB card at all (16.1 against 3.1 tok/s with the cache in RAM).</li>
+<li><strong>Threads:</strong> <code>-t 10</code> for a true CPU run (physical cores), <code>-t 8</code> for the
+split run; <code>-t 10</code> on the split run measured 24.5 / 31.9 / 27.5 tok/s.</li>
+</ul>
+<h3 id="the-legacy-cpu-rows-were-not-cpu-only">The legacy &quot;cpu&quot; rows were not CPU-only</h3>
+<p><code>-ngl 0</code> alone still initialises CUDA (471 MiB of VRAM, measured) and
+offloads host tensor operations to the card. That is why those rows show
+263–320 tok/s of prefill: a true CPU run does <strong>50–55 tok/s</strong>. The difference
+is entirely the GPU doing prefill arithmetic, not the layer count.</p>
+<h3 id="what-this-costs-in-sweep-time">What this costs in sweep time</h3>
+<p>A true CPU run prefills at ~50 tok/s, so one 500K repetition is ~2.8 hours and
+the 200K/500K CPU cells are not worth running at three repetitions. The GPU
+side at ~540 tok/s needs ~16 minutes per 500K repetition.</p>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="benchmarks-long-context.html"><span>Previous</span><strong>Long-context benchmarks</strong></a><a class="doc-pager-link next" href="benchmarks-directory.html"><span>Next</span><strong>Benchmarks directory</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

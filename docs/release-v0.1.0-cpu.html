@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Release 0.1.0 CPU — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Release 0.1.0 CPU" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html" class="active" aria-current="page">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="jynuu-010-cpu-windows-x64">Jynuu 0.1.0 — CPU (Windows x64)</h1>
+<p><img src="https://raw.githubusercontent.com/GGUFloader/jynuu/main/docs/images/window.png" alt="The Jynuu desktop app"></p>
+<p>Jynuu is a local-first desktop agent built for exactly one model: <strong>Qwen4 35B A3B</strong>.
+It works inside one folder you choose: it reads and edits files in a sandboxed
+workspace, runs commands behind approval, builds <code>.pptx</code>, <code>.docx</code> and <code>.xlsx</code>
+documents, and streams every step it took beside the answer. Nothing leaves
+your machine.</p>
+<h2 id="download">Download</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Jynuu-0.1.0-CPU-x64-setup.exe</code></td>
+<td>28,862,341 bytes (27.5 MiB)</td>
+<td><code>f4392f2f151155942165a8af0be323b4ca4560d20169576c09548f5b5204782c</code></td>
+</tr>
+</tbody></table>
+<p>Verify the download on Windows:</p>
+<pre><code class="language-powershell">certutil -hashfile Jynuu-0.1.0-CPU-x64-setup.exe SHA256
+</code></pre>
+<h2 id="what-is-in-this-build">What is in this build</h2>
+<ul>
+<li><strong>CPU and RAM only.</strong> Compiled with <code>--features cpu-only</code>; no GPU or CUDA is
+required.</li>
+<li><strong>Complete CPU runtime bundled.</strong> <code>llama-server.exe</code> and the CPU
+<code>ggml</code>/<code>llama</code> libraries ship inside the installer under <code>bin-cpu\</code>. No
+separate llama.cpp install is needed.</li>
+<li><strong>Installs as &quot;Jynuu CPU&quot;</strong> (<code>com.jynuu.desktop.cpu</code>), side by side with the
+CUDA build.</li>
+<li><strong>UI included.</strong> The Leptos UI is bundled; no browser or dev server is
+needed.</li>
+<li><strong>Model not bundled.</strong> On first launch the window downloads Qwen4 35B A3B
+(about 33 GB), or finds a GGUF you place in <code>models\</code> beside the executable.</li>
+</ul>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Windows 10/11 x64</li>
+<li>About 33 GB of free disk space for the model weights</li>
+<li>CPU and RAM only; the model stays memory-mapped and runs without a GPU</li>
+</ul>
+<h2 id="install">Install</h2>
+<ol>
+<li>Download <code>Jynuu-0.1.0-CPU-x64-setup.exe</code>.</li>
+<li>Run the setup and launch <strong>Jynuu CPU</strong>.</li>
+<li>On first launch, let the window download the model, or put the two GGUF
+shards in <code>models\</code> beside the executable.</li>
+<li>Pick a workspace folder and start a conversation.</li>
+</ol>
+<h2 id="links">Links</h2>
+<ul>
+<li>Source: <a href="https://github.com/GGUFloader/jynuu">https://github.com/GGUFloader/jynuu</a></li>
+<li>Issues and feedback: <a href="https://github.com/GGUFloader/jynuu/issues">https://github.com/GGUFloader/jynuu/issues</a></li>
+<li>License: MIT — see <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">LICENSE</a></li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="code-of-conduct.html"><span>Previous</span><strong>Code of conduct</strong></a><span></span></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

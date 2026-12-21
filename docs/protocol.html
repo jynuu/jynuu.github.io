@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Protocol — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Protocol" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html" class="active" aria-current="page">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="protocol">Protocol</h1>
+<p><code>jynuu-protocol</code> is the contract between the server and the UI. Both sides
+depend on the same crate, so a field cannot be renamed on one side without the
+other failing to compile.</p>
+<p>Two channels exist:</p>
+<ul>
+<li><strong>WebSocket <code>/ws</code></strong> — the live channel: tokens, reasoning, steps, approvals,
+task updates, context usage, background commands, the terminal
+<code>message_complete</code>.</li>
+<li><strong>HTTP <code>/api/*</code></strong> — state reads and commands. The route table is in
+<a href="architecture.html#http-api">ARCHITECTURE.md</a>; the bodies are the same types
+listed here where they overlap.</li>
+</ul>
+<p>The WebSocket is JSON text frames. Both directions are internally tagged enums:
+every message is an object with <code>&quot;type&quot;: &quot;&lt;snake_case variant name&gt;&quot;</code> plus its
+fields. <code>Option</code> fields that are empty are omitted on the wire.</p>
+<p><strong>Stability rule.</strong> The vocabulary is a contract with the UI: add variants and
+optional fields, do not rename or repurpose existing ones. <code>ServerEvent</code> and
+<code>ClientEvent</code> are tested to keep their snake_case wire names. Old client names
+are accepted as serde aliases: <code>chat</code> and <code>chat_message</code> for <code>agent_start</code>,
+<code>agent_stop</code> for <code>stop</code>, <code>approve</code> for <code>approval_response</code>.</p>
+<h2 id="client-server-clientevent">Client → server (<code>ClientEvent</code>)</h2>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>agent_start</code></td>
+<td><code>message</code>, <code>workspace?</code>, <code>session_id?</code>, <code>preset?</code>, <code>active_tools?</code>, <code>tools_defaults_version?</code>, <code>deck_type?</code>, <code>doc_type?</code>, <code>system_prompt?</code>, <code>temperature</code> (1.0), <code>max_tokens</code> (16384), <code>reasoning_effort?</code>, <code>model_path?</code>, <code>full_access</code> (false), <code>resume</code> (false)</td>
+<td>Start a turn. <code>full_access</code> grants this turn unasked access to the workspace folder (commands and mutating git run without a card); it rides the message and is never a standing grant. <code>resume: true</code> continues the newest unfinished run of the session instead of planning afresh</td>
+</tr>
+<tr>
+<td><code>stop</code></td>
+<td>—</td>
+<td>Cancel the running turn</td>
+</tr>
+<tr>
+<td><code>approval_response</code></td>
+<td><code>id</code>, <code>allowed</code></td>
+<td>Answer an approval card</td>
+</tr>
+<tr>
+<td><code>document_focus</code></td>
+<td><code>path</code>, <code>anchor?</code></td>
+<td>Point the reading pane at a document</td>
+</tr>
+<tr>
+<td><code>task_control</code></td>
+<td><code>task_id</code>, <code>action</code></td>
+<td><code>pause</code> / <code>resume</code> / <code>cancel</code> / <code>reload</code> a durable task</td>
+</tr>
+<tr>
+<td><code>compact_context</code></td>
+<td><code>session_id?</code>, <code>reason?</code></td>
+<td>Rebuild and record the derived session memory now (or at the next safe boundary while decoding); no model call</td>
+</tr>
+<tr>
+<td><code>memory_action</code></td>
+<td><code>action</code>, <code>session_id?</code>, <code>entry_id</code>, <code>text?</code></td>
+<td><code>pin</code> / <code>unpin</code> / <code>forget</code> / <code>supersede</code> one derived memory entry</td>
+</tr>
+<tr>
+<td><code>annotate_context</code></td>
+<td><code>session_id?</code></td>
+<td>Ask for one bounded, source-linked optional note</td>
+</tr>
+<tr>
+<td><code>ping</code></td>
+<td>—</td>
+<td>Liveness check; answered with <code>pong</code></td>
+</tr>
+</tbody></table>
+<p>Example:</p>
+<pre><code class="language-json">{ &quot;type&quot;: &quot;agent_start&quot;, &quot;message&quot;: &quot;Summarise NOTES.md&quot;, &quot;session_id&quot;: &quot;s_…&quot;, &quot;preset&quot;: &quot;general&quot;, &quot;reasoning_effort&quot;: &quot;low&quot; }
+</code></pre>
+<h2 id="server-client-serverevent">Server → client (<code>ServerEvent</code>)</h2>
+<h3 id="streaming-and-steps">Streaming and steps</h3>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>token</code></td>
+<td><code>token</code>, <code>message_id?</code>, <code>call_id?</code>, <code>step?</code></td>
+<td>One answer token</td>
+</tr>
+<tr>
+<td><code>reasoning</code></td>
+<td><code>content</code>, <code>message_id?</code>, <code>call_id?</code>, <code>step?</code></td>
+<td>Thinking content</td>
+</tr>
+<tr>
+<td><code>tool_call</code></td>
+<td><code>call_id</code>, <code>name</code>, <code>args</code></td>
+<td>A tool call started</td>
+</tr>
+<tr>
+<td><code>tool_result</code></td>
+<td><code>call_id</code>, <code>tool</code>, <code>success</code>, <code>result?</code>, <code>error?</code>, <code>preview?</code>, <code>document?</code></td>
+<td>A tool call settled</td>
+</tr>
+<tr>
+<td><code>progress_announce</code></td>
+<td><code>content</code></td>
+<td>Live wait status; never a transcript row</td>
+</tr>
+<tr>
+<td><code>progress_note_delta</code></td>
+<td><code>step</code>, <code>content</code></td>
+<td>Incremental step note</td>
+</tr>
+<tr>
+<td><code>progress_note</code></td>
+<td><code>step</code>, <code>content</code></td>
+<td>Completed step note (the model narrating)</td>
+</tr>
+<tr>
+<td><code>progress_tool_call</code></td>
+<td><code>content</code>, <code>name</code>, <code>args</code>, <code>step?</code></td>
+<td>A timeline row for a tool call</td>
+</tr>
+<tr>
+<td><code>progress_tool_result</code></td>
+<td><code>content</code>, <code>tool</code>, <code>success</code>, <code>result?</code>, <code>error?</code>, <code>document?</code>, <code>step?</code></td>
+<td>A timeline row for a result</td>
+</tr>
+<tr>
+<td><code>progress_notice</code></td>
+<td><code>content</code>, <code>step?</code></td>
+<td>The process describing itself</td>
+</tr>
+<tr>
+<td><code>progress_step_complete</code></td>
+<td><code>content</code>, <code>step?</code></td>
+<td>A step finished</td>
+</tr>
+<tr>
+<td><code>agent_phase</code></td>
+<td><code>phase?</code>, <code>status?</code>, <code>plan_step?</code>, <code>preset?</code>, <code>thinking_budget?</code>, <code>effort?</code></td>
+<td>Phase and thinking status</td>
+</tr>
+<tr>
+<td><code>agent_call_started</code></td>
+<td><code>call_id</code>, <code>phase</code>, <code>step?</code>, <code>status?</code>, <code>thinking_budget?</code>, <code>effort?</code></td>
+<td>One model call opened</td>
+</tr>
+<tr>
+<td><code>agent_call_ended</code></td>
+<td><code>call_id</code></td>
+<td>One model call closed</td>
+</tr>
+<tr>
+<td><code>agent_plan_draft</code></td>
+<td><code>content</code></td>
+<td>Streaming draft of a plan (planned path)</td>
+</tr>
+<tr>
+<td><code>agent_started</code></td>
+<td><code>preset</code>, <code>workspace</code>, <code>mode_source</code>, <code>message_id</code></td>
+<td>The turn began</td>
+</tr>
+<tr>
+<td><code>agent_plan_update</code></td>
+<td><code>phase?</code>, <code>plan</code>, <code>goal</code></td>
+<td>The plan changed</td>
+</tr>
+<tr>
+<td><code>agent_stopped</code></td>
+<td><code>reason?</code></td>
+<td>The turn was stopped</td>
+</tr>
+<tr>
+<td><code>agent_complete</code></td>
+<td><code>plan</code>, <code>phase_log</code></td>
+<td>The run ended with its plan</td>
+</tr>
+<tr>
+<td><code>message_complete</code></td>
+<td><code>message_id</code>, <code>content</code>, <code>tokens_used</code>, <code>duration_ms</code>, <code>cancelled</code>, <code>plan?</code>, <code>plan_goal?</code></td>
+<td>Terminal event of a turn</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td><code>message</code></td>
+<td>An error to show</td>
+</tr>
+<tr>
+<td><code>done</code></td>
+<td>—</td>
+<td>End of a stream</td>
+</tr>
+<tr>
+<td><code>heartbeat</code></td>
+<td><code>ts</code></td>
+<td>Keep-alive</td>
+</tr>
+<tr>
+<td><code>pong</code></td>
+<td><code>ts</code></td>
+<td>Answer to <code>ping</code></td>
+</tr>
+</tbody></table>
+<h3 id="approvals-and-documents">Approvals and documents</h3>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tool_approval</code></td>
+<td><code>id</code>, <code>call_id</code>, <code>tool</code>, <code>args</code>, <code>preview?</code>, <code>description?</code></td>
+<td>Ask the user to allow a call; <code>preview</code> is a <code>DiffPreview</code></td>
+</tr>
+<tr>
+<td><code>approval_response</code></td>
+<td><code>id</code>, <code>allowed</code></td>
+<td>Echo of the answer</td>
+</tr>
+<tr>
+<td><code>document_screen</code></td>
+<td><code>path</code>, <code>anchor?</code>, <code>anchor_name</code>, <code>quote</code></td>
+<td>Show a document location in the reading pane</td>
+</tr>
+<tr>
+<td><code>document_focused</code></td>
+<td><code>path</code>, <code>anchor?</code></td>
+<td>The reading pane moved</td>
+</tr>
+</tbody></table>
+<h3 id="model-workspace-and-tasks">Model, workspace and tasks</h3>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>model_status</code></td>
+<td><code>status</code> (<code>ModelStatus</code>)</td>
+<td>Loaded model, context, backend, error, thinking support</td>
+</tr>
+<tr>
+<td><code>model_download</code></td>
+<td><code>state</code>, <code>downloaded</code>, <code>total?</code>, <code>message?</code>, <code>model?</code>, <code>file?</code></td>
+<td>Download progress; <code>state</code> is <code>started</code> / <code>progress</code> / <code>done</code> / <code>error</code> / <code>cancelled</code></td>
+</tr>
+<tr>
+<td><code>workspace_changed</code></td>
+<td><code>path</code></td>
+<td>The workspace root changed</td>
+</tr>
+<tr>
+<td><code>tasks_snapshot</code></td>
+<td><code>tasks</code></td>
+<td>Every durable task, newest first (sent on connect)</td>
+</tr>
+<tr>
+<td><code>task_updated</code></td>
+<td><code>task</code></td>
+<td>One task view changed</td>
+</tr>
+<tr>
+<td><code>background_command</code></td>
+<td><code>id</code>, <code>command</code>, <code>session_id?</code>, <code>status</code>, <code>exit_code?</code>, <code>output_preview?</code>, <code>output_path?</code>, <code>message</code></td>
+<td>A background command started or settled; <code>status</code> is <code>running</code> / <code>completed</code> / <code>failed</code> / <code>cancelled</code></td>
+</tr>
+</tbody></table>
+<h3 id="context-and-memory">Context and memory</h3>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>context_usage</code></td>
+<td><code>usage</code> (<code>ContextUsage</code>)</td>
+<td>Measured use of the latest admitted call</td>
+</tr>
+<tr>
+<td><code>context_compacted</code></td>
+<td><code>session_id</code>, <code>reason</code>, <code>message</code>, <code>changed</code>, <code>usage</code></td>
+<td>The derived memory was rebuilt</td>
+</tr>
+<tr>
+<td><code>memory_updated</code></td>
+<td><code>session_id</code>, <code>entries</code>, <code>message</code></td>
+<td>Memory entries after a manual action</td>
+</tr>
+<tr>
+<td><code>context_note</code></td>
+<td><code>session_id</code>, <code>note?</code>, <code>message</code></td>
+<td>Outcome of an optional-note request; <code>note</code> is present only when it passed validation</td>
+</tr>
+</tbody></table>
+<h2 id="core-types">Core types</h2>
+<h3 id="plan-and-planstep"><code>Plan</code> and <code>PlanStep</code></h3>
+<pre><code class="language-rust">pub struct Plan {
+    pub goal: String,
+    pub steps: Vec&lt;PlanStep&gt;,
+    pub deliverables: Vec&lt;Deliverable&gt;, // default empty
+    pub remaining: Vec&lt;String&gt;,         // default empty
+    pub scope: Vec&lt;String&gt;,             // default empty
+}
+</code></pre>
+<ul>
+<li><code>deliverables</code> — files the request requires (<code>path</code>, <code>note</code>). A run that did
+not produce them fails instead of answering.</li>
+<li><code>remaining</code> — work that did not fit in this batch, one short line each.</li>
+<li><code>scope</code> — the paths a run is allowed to touch when it declared any (a
+fan-out). A step naming anything else is refused before it runs.</li>
+</ul>
+<pre><code class="language-rust">pub struct PlanStep {
+    pub number: usize,                 // 1-based, renumbered after a drop
+    pub description: String,
+    pub tool: Option&lt;String&gt;,          // None on the answer step
+    pub parameters: Value,
+    pub status: StepStatus,
+    pub result: Option&lt;String&gt;,
+    pub error: Option&lt;String&gt;,
+    pub added_in_replan: Option&lt;u32&gt;,
+    pub replan_reason: Option&lt;String&gt;,
+    pub superseded_in_replan: bool,
+    pub acceptance: Option&lt;Acceptance&gt;,
+    pub verification: Option&lt;String&gt;,  // &quot;l1&quot; or &quot;none&quot;
+    pub evidence: Option&lt;String&gt;,      // one line the report quotes
+    pub attempts: u32,                 // omitted when &lt;= 1
+    pub parent: Option&lt;usize&gt;,         // owning node, by number
+    pub depth: u8,                     // 0 at top level
+    pub kind: NodeKind,
+}
+</code></pre>
+<p><code>StepStatus</code>: <code>pending</code>, <code>running</code>, <code>done</code>, <code>failed</code>, <code>skipped</code> (dropped as
+unrunnable before it ran), <code>superseded</code> (replaced by a re-plan). <code>skipped</code> and
+<code>superseded</code> are retired, not unfinished.</p>
+<p><code>NodeKind</code>: <code>call</code> (one tool call), <code>branch</code> (a task whose children are drafted
+when the run reaches it), <code>loop</code> (a loop code expands over a resolved list).</p>
+<p><code>Acceptance</code> is an internally tagged enum of environment checks derived from
+<code>(tool, parameters)</code> — for example <code>file_ends_with { path, value }</code>,
+<code>file_contains { path, value }</code>, <code>file_replaced { path, value, removed }</code>,
+<code>file_missing { path }</code>, <code>file_produced { path, min_bytes }</code>. It is never
+authored by the model.</p>
+<h3 id="tools-presets-modes">Tools, presets, modes</h3>
+<pre><code class="language-rust">pub struct ToolInfo {
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub default_active: bool,   // active in a fresh workspace, or forced on
+    pub available: bool,        // implemented by this build
+    pub requires_approval: bool,
+}
+
+pub struct PresetInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub max_steps: usize,
+    pub allowed_tools: Vec&lt;String&gt;,
+    pub blocked_tools: Vec&lt;String&gt;,
+}
+
+pub struct ModeInfo {
+    pub preset: String,
+    pub source: String,              // &quot;pinned&quot; | &quot;message&quot; | &quot;remembered&quot; | &quot;workspace&quot; | &quot;default&quot;
+    pub counts: BTreeMap&lt;String, usize&gt;,
+}
+
+pub struct ThinkingLevel {
+    pub id: String,                  // &quot;off&quot; | &quot;low&quot; | &quot;medium&quot; | &quot;xhigh&quot;
+    pub name: String,
+    pub description: String,
+    pub default: bool,
+}
+</code></pre>
+<h3 id="model-documents-sessions">Model, documents, sessions</h3>
+<pre><code class="language-rust">pub struct ModelStatus {
+    pub loaded: bool,
+    pub path: Option&lt;String&gt;,
+    pub label: Option&lt;String&gt;,
+    pub quant: Option&lt;String&gt;,
+    pub context: Option&lt;u32&gt;,
+    pub gpu_layers: Option&lt;i32&gt;,
+    pub backend: Option&lt;String&gt;,
+    pub vram_used_gb: Option&lt;f64&gt;,
+    pub error: Option&lt;String&gt;,
+    pub thinking_supported: Option&lt;bool&gt;, // None: nothing loaded; Some(false): model has no switch
+}
+
+pub struct DocumentRef {
+    pub path: String,
+    pub anchor: Option&lt;u32&gt;,         // page/paragraph number, never a guess
+    pub anchor_name: String,         // &quot;page&quot; | &quot;paragraph&quot; | &quot;&quot;
+    pub quote: String,               // a substring of the file&#39;s own text
+}
+
+pub struct DiffPreview {
+    pub path: String,
+    pub diff: String,
+    pub added: usize,
+    pub removed: usize,
+}
+
+pub struct SessionSummary {
+    pub id: String,
+    pub title: String,
+    pub workspace: String,
+    pub mode: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+pub struct StoredMessage {
+    pub id: String,
+    pub session_id: String,
+    pub role: String,
+    pub content: String,
+    pub plan: Option&lt;Plan&gt;,
+    pub plan_goal: Option&lt;String&gt;,
+    pub steps: Value,
+    pub created_at: String,
+}
+
+pub struct ActivityRow {
+    pub kind: String,                // &quot;tool_call&quot; | &quot;tool_result&quot; | &quot;note&quot; | &quot;notice&quot; | &quot;step&quot; | &quot;thinking&quot;
+    pub content: String,
+    pub tool_name: Option&lt;String&gt;,
+    pub success: Option&lt;bool&gt;,
+    pub step_number: Option&lt;usize&gt;,
+    pub document: Option&lt;DocumentRef&gt;,
+}
+</code></pre>
+<h3 id="context-and-memory-1">Context and memory</h3>
+<pre><code class="language-rust">pub struct ContextUsage {
+    pub engine_revision: u64,
+    pub window: u32,                 // fitted per-sequence capacity
+    pub input: usize,                // measured size of the latest admitted request
+    pub generation_reserved: usize,  // kept for the reply
+    pub margin: usize,               // safety reserve
+    pub target: usize,               // repack target
+    pub headroom: usize,             // live input room left
+    pub tokens_by_layer: Vec&lt;ContextLayer&gt;, // { name, tokens }
+    pub count_method: String,
+    pub checkpoint_revision: u64,
+    pub recovered: bool,
+    pub reason: String,
+    pub stale: bool,                 // describes the last admitted call, not one in progress
+    pub pending: Option&lt;String&gt;,
+}
+
+pub struct MemoryEntry {
+    pub entry_id: String,
+    pub text: String,
+    pub kind: String,
+    pub pinned: bool,
+    pub forgotten: bool,
+}
+
+pub struct OptionalContextNote {
+    pub checkpoint_revision: u64,
+    pub text: String,
+    pub sources: Vec&lt;String&gt;,        // default empty
+}
+</code></pre>
+<p><code>MemoryAction</code>: <code>pin</code>, <code>unpin</code>, <code>forget</code>, <code>supersede</code>. A manual action never
+edits the transcript: pin gives a fact priority, unpin removes it, forget
+removes the fact from the current view and invalidates what depended on it, and
+supersede replaces it with the user&#39;s correction.</p>
+<h3 id="durable-tasks">Durable tasks</h3>
+<pre><code class="language-rust">pub struct TaskView {
+    pub id: String,
+    pub session_id: String,
+    pub request: String,
+    pub objective: String,           // may be narrower than request once evidence arrives
+    pub status: String,              // created | running | waiting_for_approval | waiting_for_user |
+                                     // paused | verifying | completed | failed | cancelled
+    pub jobs: Vec&lt;JobView&gt;,
+    pub requirements: Vec&lt;RequirementView&gt;,
+    pub counts: TaskCounts,          // total, succeeded, failed, running, waiting, blocked, skipped
+    pub budget: TaskBudgetView,      // limits and spent: wall, calls, tool ops, verifications, segments
+    pub blocked_on: String,
+    pub created_at: u64,
+    pub updated_at: u64,
+}
+</code></pre>
+<p><code>JobView</code>: <code>id</code>, <code>description</code>, <code>tool?</code>, <code>status</code>, <code>depends_on</code>, <code>priority</code>,
+<code>attempts</code>, <code>max_attempts</code>, <code>evidence?</code>, <code>error?</code>, <code>ms</code>, <code>approval_preview?</code>.
+<code>RequirementView</code>: <code>id</code>, <code>text</code>, <code>met</code>, <code>evidence?</code>.</p>
+<p>A <code>TaskView</code> is a view, not the task: the stored task also carries each job&#39;s
+arguments and approved signature, none of which crosses the socket. It has no
+method that mutates anything, which is why the scheduler cannot be driven from
+the window — the window sends <code>task_control</code> and the server decides.</p>
+<p><code>TaskAction</code>: <code>pause</code>, <code>resume</code>, <code>cancel</code>, <code>reload</code>.</p>
+<h2 id="a-turn-on-the-socket">A turn on the socket</h2>
+<pre><code>client → agent_start
+server → agent_started
+server → agent_phase / agent_call_started
+server → reasoning*, token*                (thinking and the action call)
+server → agent_call_ended
+server → progress_tool_call
+server → tool_approval                     (only when the call needs approval)
+client → approval_response
+server → tool_result / progress_tool_result
+server → progress_step_complete
+        … one action per iteration …
+server → agent_plan_update                 (the step log changed)
+server → agent_complete
+server → message_complete                  (terminal; content is the reply)
+</code></pre>
+<p>While a turn runs the server may also emit <code>context_usage</code>,
+<code>context_compacted</code>, <code>memory_updated</code>, <code>context_note</code>, <code>background_command</code>,
+<code>task_updated</code>, <code>tasks_snapshot</code> and <code>heartbeat</code>. <code>stop</code> from the client ends
+the turn with <code>message_complete { cancelled: true }</code>.</p>
+<h2 id="tests-that-pin-the-contract">Tests that pin the contract</h2>
+<p><code>crates/jynuu-protocol/src/lib.rs</code> holds the wire tests: snake_case names are
+stable (<code>wire_names_are_snake_case_and_stable</code>), a <code>PlanStep</code> round-trips with
+its re-plan and acceptance fields (<code>plan_step_round_trips_with_replan_fields</code>),
+a step written before a field existed still loads
+(<code>a_step_written_before_the_check_existed_still_loads</code>), and legacy client
+names still parse (<code>legacy_client_names_still_parse</code>). When you add a variant,
+add its wire name to the test rather than trusting the derive.</p>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="ui.html"><span>Previous</span><strong>The UI</strong></a><a class="doc-pager-link next" href="benchmarks.html"><span>Next</span><strong>Benchmarks</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Overview — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Overview" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html" class="active" aria-current="page">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="jynuu">Jynuu</h1>
+<img src="../assets/jynuu-logo.png" alt="Jynuu" width="420" /><p>A local-first desktop agent, built for exactly one model: <strong>Qwen4 35B A3B</strong>
+(<code>UD-Q4_K_M</code>, two shards). It works inside one folder you choose: it reads and
+edits files in a sandboxed workspace, runs commands behind approval, builds
+<code>.pptx</code>, <code>.docx</code> and <code>.xlsx</code> documents, and streams every step it took beside
+the answer.</p>
+<p>This repository is the whole app: a Rust workspace, a Leptos UI, a Tauri shell
+and the agent that drives them. There is no second implementation and no Python
+in the build.</p>
+<p><img src="images/window.png" alt="The Jynuu window"></p>
+<h2 id="what-it-is">What it is</h2>
+<ul>
+<li><strong>One binary serves everything.</strong> The backend is an axum server
+(<code>jynuu-server</code>); the UI is a Leptos (Rust → WebAssembly) app that the same
+server serves at <code>/</code>. The Tauri window is a thin frame that starts the server
+on a free port and navigates to it. One origin means the browser tab and the
+desktop window run the identical code against the identical API.</li>
+<li><strong>One model, one runtime.</strong> Qwen4 35B A3B runs on <strong>stock</strong> llama.cpp.
+<code>llama-server</code> runs as a managed child process and is spoken to over
+HTTP/SSE. No fork, no patch set, no <code>libclang</code>.</li>
+<li><strong>A turn is a model-led tool loop.</strong> One constrained model call chooses one
+tool call or a finish; the tool runs through the orchestrator and its result
+is appended as an observation. No plan is written before the work. The
+planned path (<code>planner → (agent ⇄ tools) → answer</code>) still handles direct
+questions, deterministic fan-out, rollback and the tests.</li>
+<li><strong>Done means the environment agrees.</strong> A step&#39;s acceptance check is derived
+from the tool and its parameters and probed against the workspace; a run ends
+with a report and a task contract computed from its own steps, not from the
+model&#39;s sentence about them.</li>
+<li><strong>Tools stay sandboxed.</strong> Every path is resolved against the workspace root
+and escapes are rejected. Reads and edits run. <code>shell</code>, mutating <code>git</code> calls
+and deletions require approval, and the card carries the diff the call would
+apply. One per-message exception, <code>full_access</code>, lets commands in this folder
+run unasked and is shown in red while on.</li>
+<li><strong>Documents are the point.</strong> <code>jynuu-office</code> writes <code>.pptx</code>, <code>.docx</code> and
+<code>.xlsx</code> with no third-party document library, and prints a <code>.docx</code> or <code>.xlsx</code>
+to PDF. Each writer validates its output the way a viewer does.</li>
+</ul>
+<h2 id="requirements">Requirements</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Rust</td>
+<td>1.85+ (<code>rust-toolchain.toml</code> pins the channel)</td>
+</tr>
+<tr>
+<td>wasm target</td>
+<td><code>rustup target add wasm32-unknown-unknown</code></td>
+</tr>
+<tr>
+<td>trunk</td>
+<td><code>cargo install trunk --locked</code></td>
+</tr>
+<tr>
+<td>Tauri CLI</td>
+<td><code>cargo install tauri-cli --version &quot;^2&quot; --locked</code> (packaging only)</td>
+</tr>
+<tr>
+<td>Model</td>
+<td><code>Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf</code> + <code>-00002-</code> (~33 GB)</td>
+</tr>
+<tr>
+<td>Runtime</td>
+<td>stock <code>llama-server</code> (recent build; see <code>scripts/fetch-llama-server</code>)</td>
+</tr>
+<tr>
+<td>Desktop on Linux</td>
+<td><code>libwebkit2gtk-4.1-dev</code>, <code>libgtk-3-dev</code>, <code>libxdo-dev</code>, <code>libayatana-appindicator3-dev</code>, <code>librsvg2-dev</code> — only for the desktop window; browser mode needs none of them</td>
+</tr>
+</tbody></table>
+<p><strong>No Python.</strong> There is no interpreter to install, no <code>pip</code> package, no
+<code>llama-cpp-python</code>, and no Python source in the build: the backend, the agent,
+the document writers and the UI are all Rust, and the model runs in a native
+<code>llama-server</code> child. <code>registry::tests::nothing_shipped_needs_a_python_interpreter</code>
+keeps a tool from quietly reintroducing one.</p>
+<h2 id="quick-start">Quick start</h2>
+<p>On Windows, <code>launch.bat</code> does the whole first run in one double-click. It
+installs a missing wasm target or <code>trunk</code>, fetches <code>llama-server</code>, asks before
+downloading the model, builds the UI, and opens the desktop app window.</p>
+<pre><code class="language-bat">launch.bat            :: the Jynuu desktop window
+launch.bat browser    :: the UI in the default browser instead
+launch.bat mock       :: canned answers, no model or runtime needed
+launch.bat cpu        :: CPU and RAM only (fetches a CPU-only llama-server)
+launch.bat port 8742  :: browser port (the desktop window picks its own)
+launch.bat noopen     :: with browser, start without opening a page
+</code></pre>
+<p>On Linux, <code>launch.sh</code> does the same first run: it checks the Tauri system
+libraries for the desktop window (and prints the apt/dnf/pacman line when they
+are missing), installs a missing wasm target or <code>trunk</code>, fetches a stock
+<code>llama-server</code> (the Vulkan build when the machine has a Vulkan driver, the CPU
+build otherwise), asks before downloading the model, builds the UI and opens
+the window or the browser.</p>
+<pre><code class="language-sh">./launch.sh            # the Jynuu desktop window
+./launch.sh browser    # the UI in the default browser instead
+./launch.sh mock       # canned answers, no model or runtime needed
+./launch.sh cpu        # CPU and RAM only (fetches a CPU-only llama-server into ./bin-cpu)
+./launch.sh port 8742  # browser port (the desktop window picks its own)
+./launch.sh noopen     # with browser, start without opening a page
+</code></pre>
+<p>The long way, step by step, on Linux:</p>
+<pre><code class="language-sh"># 1. The runtime. Picks the Vulkan build when Vulkan is present, else CPU.
+#    --cpu, --cuda (build + cudart) or --asset NAME choose explicitly.
+./scripts/fetch-llama-server.sh
+
+# 2. The model. Resumable; lands in ./models, which the app scans at startup.
+./scripts/fetch-model.sh
+
+# 3. Run. Builds the UI, then serves it from the backend on :8731.
+./scripts/dev.sh
+
+# Or the desktop window (builds the binary; no Tauri CLI needed):
+./scripts/dev.sh --desktop
+
+# No model on this machine? Canned answers, real UI:
+./scripts/dev.sh --mock
+
+# Everything in one go: tools, wasm-opt, runtime and model.
+./scripts/setup.sh
+</code></pre>
+<p>On Linux, install the desktop libraries once before <code>./launch.sh</code> (the script
+prints this line itself if they are missing):</p>
+<pre><code class="language-sh">sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+</code></pre>
+<p>The long way on Windows:</p>
+<pre><code class="language-powershell"># 1. The runtime. Fetches a stock Windows build and lifts llama-server.exe
+#    into .\bin. Pass -Cpu on a machine with no CUDA/Vulkan.
+.\scripts\fetch-llama-server.ps1
+
+# 2. The model. Resumable; lands in .\models, which the app scans at startup.
+.\scripts\fetch-model.ps1
+
+# 3. Run. Builds the UI, then serves it from the backend on :8731.
+.\scripts\dev.ps1
+
+# Or the desktop window (builds the binary; no Tauri CLI needed):
+.\scripts\dev.ps1 -Desktop
+
+# No model on this machine? Canned answers, real UI:
+.\scripts\dev.ps1 -Mock
+</code></pre>
+<p>In browser mode, open <a href="http://127.0.0.1:8731">http://127.0.0.1:8731</a>. The window shows the loaded model
+chip, the conversation with its live steps, the context strip, and the
+workspace panel.</p>
+<p>The same shell scripts exist for macOS; <code>fetch-llama-server.sh</code> picks the macOS
+arm64 build there.</p>
+<h2 id="documentation">Documentation</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="index.html">docs/README.md</a></td>
+<td>The documentation index and reading order</td>
+</tr>
+<tr>
+<td><a href="architecture.html">docs/ARCHITECTURE.md</a></td>
+<td>Crates, processes, how a request travels, storage, the HTTP API, environment variables, engine sizing</td>
+</tr>
+<tr>
+<td><a href="agent.html">docs/AGENT.md</a></td>
+<td>The turn loop, tools and presets, acceptance and verification, context, loop guard, rollback, durable tasks, workspace memory</td>
+</tr>
+<tr>
+<td><a href="ui.html">docs/UI.md</a></td>
+<td>The Leptos app: layout, design tokens, components, responsive rules, assets, building and testing</td>
+</tr>
+<tr>
+<td><a href="protocol.html">docs/PROTOCOL.md</a></td>
+<td>The WebSocket contract: <code>ClientEvent</code>, <code>ServerEvent</code>, plan types, task views, context types</td>
+</tr>
+<tr>
+<td><a href="development.html">docs/DEVELOPMENT.md</a></td>
+<td>Requirements, checks, benchmark binaries, scripts, state files, known snags</td>
+</tr>
+<tr>
+<td><a href="agents.html">AGENTS.md</a></td>
+<td>The map for an agent working in this repository: caps, routing by task, rules that are tested</td>
+</tr>
+<tr>
+<td><a href="benchmarks.html">BENCHMARKS.md</a>, <a href="benchmarks-directory.html">benchmarks/</a></td>
+<td>Measured context and throughput numbers on the reference machine</td>
+</tr>
+<tr>
+<td><a href="security.html">SECURITY.md</a></td>
+<td>How to report a vulnerability</td>
+</tr>
+</tbody></table>
+<h2 id="layout">Layout</h2>
+<pre><code>Cargo.toml                 workspace: seven crates + src-tauri (ui/ is separate)
+crates/
+  jynuu-protocol/          the wire contract: ServerEvent, ClientEvent, Plan,
+                           ToolInfo, DocumentRef, ... (one enum, both sides)
+  jynuu-core/              config and caps, model catalogue, presets, mode
+                           resolution, prompt, GGUF profile, triage, fan-out
+  jynuu-llm/               InferenceEngine, llama-server child + SSE, mock
+                           engine, ModelManager (one engine, one lock), hardware
+  jynuu-store/             SQLite sessions/messages/plans/activity (rusqlite)
+  jynuu-agent/             the agent: turn loop, planned path, planner,
+                           orchestrator, registry, tools (OpenCode ports + app
+                           tools), context packing, verification, rollback,
+                           durable tasks (task/), workspace memory
+  jynuu-office/            .pptx, .docx, .xlsx writers and readers, PDF, and
+                           the OOXML validator they all share
+  jynuu-api/               the jynuu-server binary: axum /api/*, /ws, static
+                           UI + SPA fallback, run recorder, context controls
+ui/                        Leptos CSR app (own workspace, built by trunk)
+src-tauri/                 the desktop shell (jynuu-desktop)
+docs/                      the documentation set and its screenshot
+scripts/                   fetch-llama-server, fetch-model, dev, setup, cpu-only,
+                           render-check, ... (.ps1 and .sh where both apply)
+assets/brand/              source logo, icon and .ico
+</code></pre>
+<h2 id="what-is-in-the-repository">What is in the repository</h2>
+<p>The tree is the app and its tests. Everything it produces stays out of git:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Why it is not tracked</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>models/</code></td>
+<td>the GGUF weights; <code>fetch-model</code> fills it</td>
+</tr>
+<tr>
+<td><code>bin/</code>, <code>bin-cpu/</code>, <code>bin-cuda/</code>, <code>bin-rocm/</code>, <code>bin-vulkan/</code></td>
+<td>the <code>llama-server</code> builds; <code>fetch-llama-server</code> fills them</td>
+</tr>
+<tr>
+<td><code>dist/</code></td>
+<td>packaged desktop builds; <code>package-desktop</code> writes them</td>
+</tr>
+<tr>
+<td><code>agent_workspace/</code></td>
+<td>the sandbox the agent writes into at runtime</td>
+</tr>
+<tr>
+<td><code>ui/dist/</code>, <code>ui/target/</code>, <code>target/</code></td>
+<td>build output</td>
+</tr>
+<tr>
+<td><code>.jynuu/</code>, <code>_backups/</code> in a workspace</td>
+<td>runtime scratch and file backups</td>
+</tr>
+</tbody></table>
+<p>A clean checkout therefore builds and tests with <code>cargo test --workspace</code>; it
+only needs the runtime and the weights to answer with a real model.</p>
+<h2 id="ports-and-environment">Ports and environment</h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>JYNUU_PORT</code></td>
+<td><code>8731</code></td>
+<td>HTTP + WebSocket port</td>
+</tr>
+<tr>
+<td><code>JYNUU_HOST</code></td>
+<td><code>127.0.0.1</code></td>
+<td>bind address</td>
+</tr>
+<tr>
+<td><code>JYNUU_WORKSPACE</code></td>
+<td><code>./agent_workspace</code></td>
+<td>the sandbox root</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODELS_DIR</code></td>
+<td><code>./models</code>, else the data dir</td>
+<td>where GGUFs live</td>
+</tr>
+<tr>
+<td><code>JYNUU_DATA_DIR</code></td>
+<td>OS data dir <code>/jynuu</code></td>
+<td>sessions, runs, tasks, workspace memory</td>
+</tr>
+<tr>
+<td><code>JYNUU_UI_DIST</code></td>
+<td><code>./ui/dist</code></td>
+<td>the built UI to serve</td>
+</tr>
+<tr>
+<td><code>JYNUU_LLAMA_SERVER</code></td>
+<td>found in <code>./bin</code>, then <code>PATH</code></td>
+<td><code>llama-server</code> binary</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODEL</code></td>
+<td>discovered</td>
+<td>an explicit GGUF path</td>
+</tr>
+<tr>
+<td><code>JYNUU_CONTEXT</code></td>
+<td><code>32768</code></td>
+<td>context window (max 262144)</td>
+</tr>
+<tr>
+<td><code>JYNUU_GPU_LAYERS</code></td>
+<td><code>99</code></td>
+<td>layers offloaded</td>
+</tr>
+<tr>
+<td><code>JYNUU_CPU_ONLY</code></td>
+<td>off</td>
+<td>CPU and RAM only; no layer, KV cache or host op reaches a device</td>
+</tr>
+<tr>
+<td><code>JYNUU_THREADS</code></td>
+<td>engine decides</td>
+<td>engine thread count (capped at 8)</td>
+</tr>
+<tr>
+<td><code>JYNUU_MOCK_MODEL</code></td>
+<td>off</td>
+<td>canned engine, no model needed</td>
+</tr>
+<tr>
+<td><code>JYNUU_ALLOW_ANY_MODEL</code></td>
+<td>off</td>
+<td>skip the pinned-model gate (dev only)</td>
+</tr>
+<tr>
+<td><code>JYNUU_REASONING_EFFORT</code></td>
+<td><code>xhigh</code></td>
+<td>default thinking level: <code>off</code>, <code>low</code>, <code>medium</code> or <code>xhigh</code>; the composer overrides it per message</td>
+</tr>
+<tr>
+<td><code>JYNUU_DRAFT_MODEL</code></td>
+<td>unset</td>
+<td>smaller same-architecture GGUF for speculative decoding</td>
+</tr>
+<tr>
+<td><code>JYNUU_MAX_CALLS_PER_TURN</code></td>
+<td>unlimited</td>
+<td>optional call ceiling for a turn</td>
+</tr>
+<tr>
+<td><code>JYNUU_TURN_WALL_CLOCK_SECS</code></td>
+<td>unlimited</td>
+<td>optional wall-clock ceiling for a turn</td>
+</tr>
+<tr>
+<td><code>JYNUU_AGENT_STEP_NOTES</code></td>
+<td>on</td>
+<td><code>0</code> disables the planned path&#39;s step notes</td>
+</tr>
+<tr>
+<td><code>JYNUU_FEEDBACK_REPO</code></td>
+<td><code>GGUFloader/jynuu</code></td>
+<td>repository GitHub-issue feedback goes to</td>
+</tr>
+<tr>
+<td><code>JYNUU_FEEDBACK_TOKEN</code></td>
+<td>unset</td>
+<td>when set, feedback is filed as a GitHub issue</td>
+</tr>
+<tr>
+<td><code>JYNUU_SERVER_LISTENING</code></td>
+<td>printed</td>
+<td>set by the server once listening</td>
+</tr>
+<tr>
+<td><code>JYNUU_SOFFICE</code></td>
+<td>found on <code>PATH</code> / Program Files</td>
+<td><code>soffice</code> for <code>scripts/render-check.sh</code> / <code>.ps1</code></td>
+</tr>
+<tr>
+<td><code>JYNUU_REQUIRE_UI</code></td>
+<td><code>0</code></td>
+<td><code>init.sh</code>: make a skipped UI check or build a failure</td>
+</tr>
+</tbody></table>
+<p>The full table with the engine-level details is in
+<a href="architecture.html#configuration">docs/ARCHITECTURE.md</a>.</p>
+<h2 id="why-llama-server-instead-of-in-process-bindings">Why <code>llama-server</code> instead of in-process bindings</h2>
+<p>The model runs on stock llama.cpp, so the runtime is a process boundary — one
+child, HTTP and SSE — which builds anywhere, crashes independently of the UI,
+and needs no <code>libclang</code>, <code>cl</code>, or CUDA toolchain at build time.</p>
+<p><code>jynuu-llm::InferenceEngine</code> is the seam. An in-process backend can be added
+later without touching the agent.</p>
+<h2 id="sampling">Sampling</h2>
+<p>The model card&#39;s values:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>temp</th>
+<th>top_p</th>
+<th>top_k</th>
+<th>min_p</th>
+<th>presence</th>
+<th>repeat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>thinking / answer</td>
+<td>1.0</td>
+<td>0.95</td>
+<td>20</td>
+<td>0</td>
+<td>0</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>instruct</td>
+<td>0.7</td>
+<td>0.80</td>
+<td>20</td>
+<td>0</td>
+<td>1.5</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>agent (JSON)</td>
+<td>0.6</td>
+<td>0.95</td>
+<td>20</td>
+<td>0</td>
+<td>0</td>
+<td>1.05</td>
+</tr>
+</tbody></table>
+<p><code>--min-p 0</code> is passed explicitly: llama.cpp defaults to 0.05, which would
+silently truncate the distribution the card specifies.</p>
+<h2 id="checks">Checks</h2>
+<pre><code class="language-powershell">cargo check --workspace
+cargo test --workspace
+cd ui; cargo check --target wasm32-unknown-unknown
+cd ui; cargo test
+cd ui; trunk build --release
+</code></pre>
+<p><code>./init.sh</code> runs all of these and skips the optional UI steps with a named
+reason; <code>JYNUU_REQUIRE_UI=1</code> turns a skip into a failure. More in
+<a href="development.html">docs/DEVELOPMENT.md</a>.</p>
+<h2 id="packaging">Packaging</h2>
+<p><code>cargo tauri build</code> packages the desktop window, and its build script refuses a
+release build while <code>ui/dist</code> still holds the placeholder — run
+<code>cd ui &amp;&amp; trunk build --release</code> first. The bundles carry <code>ui/dist</code> as a
+resource, and the shell serves it from there when the working directory has
+none. On Linux the same command produces the <code>.deb</code>, <code>.rpm</code> and AppImage
+bundles, and the <strong>Linux packages</strong> workflow
+(<code>.github/workflows/release.yml</code>) builds them on GitHub: run it by hand for
+downloadable artifacts, or push a <code>v*</code> tag to attach them to a GitHub Release.
+The bundle ships the server and the UI; the weights are downloaded from the
+window, and <code>llama-server</code> is fetched into <code>models/</code> and <code>bin/</code> on the machine
+that runs it (<code>launch.sh</code> does both for a checkout), which is what keeps the
+installer small. On a manual run, fill in the optional <code>tag</code> input to attach
+the packages to that GitHub Release; leave it empty to only build the workflow
+artifacts.</p>
+<p>For ready-to-run Windows desktop installers, run
+<code>scripts/package-desktop.ps1</code>: it writes a <strong>CPU</strong> setup (compiled with
+<code>--features cpu-only</code>, the complete CPU <code>llama-server</code> runtime bundled in
+<code>bin-cpu/</code>) and a <strong>CUDA</strong> setup for NVIDIA cards (the complete CUDA 12
+<code>llama-server</code> runtime bundled in <code>bin-cuda/</code>: <code>ggml-cuda.dll</code>, cudart,
+cuBLAS and cuBLASLt) into <code>dist/</code> as
+<code>Jynuu-&lt;version&gt;-&lt;CPU|CUDA&gt;-x64-setup.exe</code>. Everything needed to run a model
+is inside each installer; only the model itself is downloaded from the window.
+Each installs under its own name and identifier so the two sit side by side.
+On Linux, <code>scripts/package-desktop.sh</code> builds the same two variants as
+portable folders.</p>
+<h2 id="license">License</h2>
+<p>MIT — see <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">LICENSE</a>.</p>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="index.html"><span>Previous</span><strong>Docs home</strong></a><a class="doc-pager-link next" href="development.html"><span>Next</span><strong>Development</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

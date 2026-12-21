@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The UI — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: The UI" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html" class="active" aria-current="page">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="the-ui">The UI</h1>
+<p>The window is a Leptos client-side app compiled to WebAssembly by <code>trunk</code> and
+served by the same axum server as the API. There is no JavaScript framework and
+no separate frontend build chain: <code>ui/</code> is its own Cargo workspace (<code>jynuu-ui</code>)
+so its wasm target and release profile do not disturb the server workspace.</p>
+<p><img src="images/window.png" alt="The Jynuu window"></p>
+<h2 id="stack-and-files">Stack and files</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ui/src/main.rs</code></td>
+<td>Mounts the root component</td>
+</tr>
+<tr>
+<td><code>ui/src/store.rs</code></td>
+<td>The reducer and the <code>Store</code> of signals. One <code>ServerEvent</code> in, UI state out. Also the REST helpers that seed state</td>
+</tr>
+<tr>
+<td><code>ui/src/api.rs</code></td>
+<td>Thin <code>gloo-net</code> HTTP client for <code>/api/*</code></td>
+</tr>
+<tr>
+<td><code>ui/src/markdown.rs</code></td>
+<td>Markdown rendering via <code>pulldown-cmark</code>: replies (<code>to_html</code>) and thoughts (<code>thought_to_html</code>), labelled code panels, file chips</td>
+</tr>
+<tr>
+<td><code>ui/src/components/</code></td>
+<td>Every component (below)</td>
+</tr>
+<tr>
+<td><code>ui/style.css</code></td>
+<td>The single stylesheet: design tokens, layout, every component style, dark scheme, responsive rules</td>
+</tr>
+<tr>
+<td><code>ui/index.html</code></td>
+<td>Trunk entry: stylesheet, rust app, copied assets, favicon</td>
+</tr>
+<tr>
+<td><code>ui/assets/</code></td>
+<td>Brand and background images copied into <code>dist/</code> by trunk</td>
+</tr>
+<tr>
+<td><code>ui/Trunk.toml</code></td>
+<td>Build target <code>index.html</code>, dist <code>dist</code>, dev server on <code>5174</code></td>
+</tr>
+</tbody></table>
+<p>Dependencies are deliberately small: <code>leptos</code> 0.8 (csr), <code>gloo-net</code>,
+<code>gloo-timers</code>, <code>futures</code>, <code>serde</code>/<code>serde_json</code>, <code>pulldown-cmark</code>, <code>web-sys</code> and
+<code>jynuu-protocol</code> (the shared wire contract).</p>
+<h2 id="state">State</h2>
+<p><code>Store</code> is a struct of <code>RwSignal</code>s created once at the root and shared through
+context. It holds the conversation (<code>messages</code>, <code>live</code>), the model
+(<code>model</code>, <code>models</code>, <code>download</code>, <code>resources</code>), the tool surface (<code>tools</code>,
+<code>active_tools</code>, <code>forced_tools</code>, <code>presets</code>, <code>preset</code>), thinking (<code>thinking_levels</code>,
+<code>thinking</code>), mode and workspace (<code>mode</code>, <code>workspace</code>, <code>sessions</code>, <code>session_id</code>,
+<code>resumable</code>), the window (<code>show_panel</code>, <code>show_sidebar</code>, <code>settings_open</code>,
+<code>settings_tab</code>, <code>panel_tab</code>, <code>feedback_open</code>, <code>workspace_picker</code>), the document
+pane (<code>document</code>, <code>files</code>), tasks, context (<code>context_usage</code>, <code>memory</code>,
+<code>last_compaction</code>, <code>context_note</code>), approval and status (<code>approval</code>,
+<code>full_access</code>, <code>error</code>, <code>connected</code>).</p>
+<p>The reducer (<code>Store::apply</code> in <code>store.rs</code>) encodes a few non-stylistic rules:</p>
+<ul>
+<li><code>progress_announce</code> is a live wait status, never a transcript row.</li>
+<li><code>progress_note</code> (the model narrating a step) and <code>progress_notice</code> (the
+process describing itself) render differently because they are different
+speakers.</li>
+<li>A note belongs to its step, not to the newest row: the wire delivers it before
+that step&#39;s own result row.</li>
+<li><code>message_complete</code> folds the run into a finished message, plan and all.</li>
+</ul>
+<p><code>api.rs</code> is used for state reads and commands (sessions, workspace, models,
+tools, presets, thinking levels, context) rather than for live events; those
+arrive only on <code>/ws</code>. Both the REST base (<code>origin()</code>) and the socket URL
+(<code>websocket_url()</code>) are derived from <code>window.location</code>, so the UI always talks
+to the server that served the page. In the shipped app that is <code>jynuu-server</code>
+serving <code>ui/dist</code> on one port; <code>trunk serve</code> on <code>:5174</code> serves the UI alone and
+has no API behind it unless a proxy is configured.</p>
+<h2 id="layout">Layout</h2>
+<pre><code>.shell (flex row, full viewport)
+├── .sidebar (236px navy rail; overlay when ≤900px)
+│     .rail-wave, .rail-brand (toggle, mark, name), .new-chat, .rail-search,
+│     session list, .sidebar-foot (feedback, settings)
+└── .main-col (flex column, gradient background)
+      ├── .waves (decorative SVG ribbons, aria-hidden)
+      ├── .topbar (transparent, 58px)
+      │     .rail-reopen (hamburger + brand, shown when rail closed / narrow),
+      │     ModelMenu, workspace chip, reconnect status, error chip,
+      │     .panel-toggle pill, feedback + settings icon buttons
+      └── .body
+            ├── .chat-col
+            │     ├── .chat-panel → .transcript (hero + starters, or messages)
+            │     └── .composer-dock
+            │           ├── .context-drawer (tucked strip + .context-body)
+            │           └── .composer (textarea, send/stop, mode, thinking, tools)
+            └── .side-panel (Files / Live tabs, tasks, document pane)
+</code></pre>
+<p>Modals (<code>settings.rs</code>, <code>feedback.rs</code>, <code>workspace.rs</code>, <code>approval.rs</code>) are
+rendered by <code>app.rs</code> over the shell.</p>
+<h2 id="the-blue-jynuu-design">The blue Jynuu design</h2>
+<p>The window was redesigned around one idea: a deep navy conversation rail beside
+a light, silk-wave workspace, with one primary blue for accent, focus and the
+send button.</p>
+<h3 id="tokens">Tokens</h3>
+<p>All colours are custom properties on <code>:root</code> in <code>ui/style.css</code>. The dark scheme
+is a second <code>:root</code> block under <code>@media (prefers-color-scheme: dark)</code> that
+<strong>restates the tokens</strong> rather than overriding rules, so any component that
+uses a token follows the setting for free. A literal hex in a component rule is
+a bug waiting for dark mode; the redesign removed the literals it found.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Tokens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Base</td>
+<td><code>--bg</code>, <code>--bg-raised</code>, <code>--bg-sunken</code>, <code>--bg-hover</code>, <code>--line</code>, <code>--line-soft</code></td>
+</tr>
+<tr>
+<td>Text</td>
+<td><code>--text</code>, <code>--text-dim</code>, <code>--text-faint</code></td>
+</tr>
+<tr>
+<td>Accent</td>
+<td><code>--accent</code>, <code>--accent-dim</code>, <code>--accent-ink</code>, <code>--accent-wash</code>, <code>--accent-line</code>, <code>--focus</code></td>
+</tr>
+<tr>
+<td>Status</td>
+<td><code>--warn*</code>, <code>--danger*</code>, <code>--info*</code>, <code>--ok</code></td>
+</tr>
+<tr>
+<td>Rail</td>
+<td><code>--rail-top</code>, <code>--rail-mid</code>, <code>--rail-bottom</code> (navy gradient), <code>--rail-ink</code>, <code>--rail-dim</code>, <code>--rail-field</code>, <code>--rail-line</code>, <code>--rail-hover</code>, <code>--rail-active</code>, <code>--rail-blue</code>, <code>--rail-gold</code></td>
+</tr>
+<tr>
+<td>Workspace</td>
+<td><code>--wave-a/b/c</code>, <code>--hero-ink</code>, <code>--hero-sub</code>, <code>--main-top</code>, <code>--main-bottom</code>, <code>--fade-strong</code>, <code>--glow-a</code>, <code>--glow-b</code>, <code>--wave-opacity</code></td>
+</tr>
+<tr>
+<td>Glass</td>
+<td><code>--card-bg</code>, <code>--card-border</code>, <code>--dock-bg</code>, <code>--dock-border</code>, <code>--send-from</code>, <code>--send-to</code></td>
+</tr>
+<tr>
+<td>Surfaces</td>
+<td><code>--surface-soft</code>, <code>--surface-step</code>, <code>--surface-added</code>, <code>--surface-code</code>, <code>--surface-card</code>, <code>--track</code>, <code>--scrollbar*</code>, <code>--dash</code>, <code>--line-strong</code>, <code>--line-hover</code>, <code>--quote</code>, <code>--mark</code>, <code>--send-off</code>, <code>--send-off-ink</code></td>
+</tr>
+<tr>
+<td>Elevation</td>
+<td><code>--shadow-xs</code> … <code>--shadow-xl</code>, <code>--scrim</code></td>
+</tr>
+</tbody></table>
+<p>The light palette is <code>#eef4fe</code> background, <code>#0b1f4d</code> text, <code>#1f6ff0</code> accent
+(white on accent is 4.6:1; body text tokens keep at least 4.5:1 on <code>--bg</code> and
+<code>--bg-raised</code>). In dark mode <code>--wave-opacity</code> becomes <code>0</code> so the light ribbons
+do not turn into bright bands, and the workspace gradient, fade and glows use
+dark values.</p>
+<h3 id="surfaces">Surfaces</h3>
+<ul>
+<li><strong>Rail.</strong> <code>.sidebar</code> is a full-height navy gradient with its own
+<code>waves-rail.svg</code> layer at the top, a brand row (hamburger toggle, round mark,
+<code>Jynuu</code>), a gradient pill &quot;New conversation&quot;, a glass search field, light-on-
+navy session rows, and footer icon buttons. It scrolls independently.</li>
+<li><strong>Header.</strong> <code>.topbar</code> is transparent over the waves. Controls are glass pills
+36px high (<code>.chip</code>, <code>.panel-toggle</code>, <code>.model-trigger</code>). The brand and
+hamburger sit in an always-rendered <code>.rail-reopen</code> container that CSS shows
+only when the rail is closed or the window is narrow, so the way back is never
+missing.</li>
+<li><strong>Waves.</strong> <code>.waves</code> is one absolutely positioned layer inside <code>.main-col</code>
+with <code>waves.svg</code>; it is <code>aria-hidden</code> and sits behind the transcript.</li>
+<li><strong>Empty state.</strong> <code>.hero</code> shows <code>jynuu-hero.png</code> with three small sparkle
+SVGs, an <code>h1</code> (&quot;What would you like to do?&quot;), a short paragraph, and four
+<code>.starter</code> glass cards in a 2×2 grid (max 640px), each with a 34px gradient
+icon tile and a label.</li>
+<li><strong>Composer dock.</strong> <code>.composer-dock</code> is 780px wide and holds the context strip
+and the composer. The context strip tucks behind the composer
+(<code>margin: 0 8px -10px</code>) and opens to a white card; its chevron is drawn in
+CSS. The composer is an 18px-radius glass card with a 15px textarea and a 44px
+gradient circular send button (square stop while running). Mode, thinking and
+tools are 32px pill buttons below the textarea. The &quot;Jump to latest&quot; pill is
+rendered inside <code>.composer-wrap</code> and anchored above the dock
+(<code>bottom: calc(100% + 10px)</code>), so it follows the input box as the textarea or
+context drawer grows instead of floating over the transcript.</li>
+</ul>
+<h3 id="thinking-and-code">Thinking and code</h3>
+<p>The tool loop&#39;s call phase is <code>working</code> on the wire, but the disclosure title
+reads <strong>Thinking</strong>: a reader waiting on the model is watching it think.
+<code>phase_label</code> in <code>thinking.rs</code> maps every call phase (<code>planning</code>, <code>working</code>,
+<code>drafting</code>, <code>repairing</code>, <code>replanning</code>, <code>answering</code>) and falls back to
+&quot;Thinking&quot;; <code>process.rs</code> uses the same word when a thought has no plan step.
+The live wait status reads &quot;Thinking…&quot;.</p>
+<p>A thought body is not raw text. Both <code>LiveThought</code> and <code>StoredThought</code> render
+through the same <code>Disclosure</code>, whose <code>.reasoning.md</code> body is produced by
+<code>markdown::thought_to_html</code>. That is the reply renderer with <code>Breaks::Hard</code>, so
+a thought keeps its line breaks, and with two additions:</p>
+<ul>
+<li><strong>Code panels.</strong> Every fenced block becomes
+<code>.code-panel &gt; .code-head &gt; .code-lang</code> + <code>&lt;pre&gt;&lt;code&gt;</code>. The language label
+comes from the fence info (<code>rs</code>/<code>rust</code> → Rust, <code>ts</code> → TypeScript, <code>sh</code> → Shell,
+…; unknown languages are capitalised, an empty fence is &quot;Code&quot;), so a thought
+that quotes code shows it in a framed, labelled panel between its paragraphs.</li>
+<li><strong>File chips.</strong> An inline code span that names a file (<code>src/main.rs</code>,
+<code>AGENTS.md</code>, <code>state.rs</code>) becomes <code>&lt;code class=&quot;file-ref&quot;&gt;</code> with a small
+document icon, so paths read as references rather than prose.</li>
+</ul>
+<p><code>.md</code> is shared by replies (<code>.reply.md</code>) and thoughts (<code>.reasoning.md</code>), so both
+get the same headings, lists, tables, blockquotes, inline-code chips and
+<code>.code-panel</code> frame. Raw HTML in model output is escaped to text, never
+executed. A collapsed thought shows only the title, level chip, token count and
+clock; the body is built only when opened.</p>
+<h3 id="one-gotcha-worth-knowing">One gotcha worth knowing</h3>
+<p><strong>Do not put <code>backdrop-filter</code> on <code>.composer</code>.</strong> A filtered element becomes the
+containing block for <code>position: fixed</code> descendants, and the mode and thinking
+menus use a fixed <code>.menu-backdrop</code>. The menus stopped closing on an outside
+click until the filter was removed; the dock&#39;s opacity was raised instead
+(<code>--dock-bg</code> at 0.93).</p>
+<h2 id="components">Components</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>app.rs</code></td>
+<td>The shell: rail, main column, waves, header, chat column, side panel, modals; wires the WebSocket and boot calls</td>
+</tr>
+<tr>
+<td><code>sidebar.rs</code></td>
+<td>Rail brand, new conversation, search, session list, footer buttons</td>
+</tr>
+<tr>
+<td><code>header.rs</code></td>
+<td>Top bar: reopen controls, model menu, workspace chip, status chips, panel toggle, icon buttons</td>
+</tr>
+<tr>
+<td><code>chat.rs</code></td>
+<td>Transcript: empty state with hero and starter cards, or the message list</td>
+</tr>
+<tr>
+<td><code>composer.rs</code></td>
+<td>Composer dock: context strip, textarea, send/stop, mode, thinking, tools, <code>full_access</code></td>
+</tr>
+<tr>
+<td><code>context.rs</code></td>
+<td>Context usage strip and expanded body: layers, memory entries, compact / pin / unpin / forget, notes</td>
+</tr>
+<tr>
+<td><code>mode_menu.rs</code></td>
+<td>Preset picker</td>
+</tr>
+<tr>
+<td><code>thinking_menu.rs</code>, <code>thinking.rs</code></td>
+<td>Thinking-level picker and the thinking/reasoning display</td>
+</tr>
+<tr>
+<td><code>model_menu.rs</code></td>
+<td>Model chip, catalogue rows, load / unload / download (with Cancel / Resume), models folder picker and download destination</td>
+</tr>
+<tr>
+<td><code>plan.rs</code>, <code>timeline.rs</code>, <code>process.rs</code>, <code>todo.rs</code></td>
+<td>The turn&#39;s steps, activity rows, process notices, todo list</td>
+</tr>
+<tr>
+<td><code>approval.rs</code></td>
+<td>The approval card with diff preview</td>
+</tr>
+<tr>
+<td><code>tasks.rs</code></td>
+<td>Durable task list and controls</td>
+</tr>
+<tr>
+<td><code>files.rs</code>, <code>workspace.rs</code></td>
+<td>Workspace file browser, document pane, folder picker</td>
+</tr>
+<tr>
+<td><code>settings.rs</code></td>
+<td>Settings modal: general, tools, about</td>
+</tr>
+<tr>
+<td><code>feedback.rs</code></td>
+<td>Feedback modal</td>
+</tr>
+<tr>
+<td><code>resources.rs</code></td>
+<td>CPU / RAM / GPU readout</td>
+</tr>
+</tbody></table>
+<h2 id="responsive-behaviour-and-accessibility">Responsive behaviour and accessibility</h2>
+<ul>
+<li><strong>≤1180px</strong>: tighter dock and panel widths.</li>
+<li><strong>≤900px</strong>: the rail becomes a <code>position: fixed</code> overlay (250px, <code>z-index: 60</code>) and the header&#39;s reopen controls are always shown. <code>store::rail_fits()</code>
+reads <code>window.inner_width() &gt; 900.0</code> (on wasm) for the initial
+<code>show_sidebar</code>, so a narrow window starts with the rail closed instead of
+covering the transcript.</li>
+<li><strong>≤700px</strong>: the starter grid drops to one column.</li>
+<li><strong>≤520px</strong> and <strong>short windows (<code>max-height: 720px</code>)</strong>: compacted spacing;
+the hero shrinks.</li>
+<li><strong><code>prefers-reduced-motion</code></strong>: transitions and animations are turned off.</li>
+<li>Controls carry <code>aria-label</code>s where the icon is the only label (send, stop,
+hide conversations, panel toggle), the wave layers are <code>aria-hidden</code>, and
+focus uses <code>--focus</code>.</li>
+</ul>
+<h2 id="assets">Assets</h2>
+<p><code>ui/index.html</code> copies each file into <code>dist/</code> with <code>data-trunk rel=&quot;copy-file&quot;</code>.
+The server then serves them from <code>/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>assets/jynuu-mark.png</code></td>
+<td>128×128</td>
+<td>Round mark in the rail brand row</td>
+</tr>
+<tr>
+<td><code>assets/jynuu-hero.png</code></td>
+<td>720×503, transparent</td>
+<td>Empty-state art (full logo, cropped to its bounding box)</td>
+</tr>
+<tr>
+<td><code>assets/waves.svg</code></td>
+<td>1600×1000</td>
+<td>Light silk ribbons behind the workspace</td>
+</tr>
+<tr>
+<td><code>assets/waves-rail.svg</code></td>
+<td>400×400</td>
+<td>Navy ribbons at the top of the rail</td>
+</tr>
+<tr>
+<td><code>assets/jynuu-icon.png</code></td>
+<td>—</td>
+<td>Favicon</td>
+</tr>
+<tr>
+<td><code>assets/jynuu-logo.png</code></td>
+<td>—</td>
+<td>Full logo for the README and About</td>
+</tr>
+<tr>
+<td><code>assets/jynuu-icon-256.png</code></td>
+<td>256×256</td>
+<td>Large icon</td>
+</tr>
+</tbody></table>
+<p>Source brand files live in <code>assets/brand/</code> at the repository root (logo, icon,
+<code>.ico</code>).</p>
+<h2 id="building-and-testing">Building and testing</h2>
+<pre><code class="language-bash">cd ui
+cargo test                                # native tests: reducer and markdown rules
+cargo check --target wasm32-unknown-unknown
+trunk build --release                     # writes ui/dist, served by jynuu-server
+trunk serve                               # UI dev server on :5174 (no API behind it)
+</code></pre>
+<p><code>scripts/dev.ps1 -Watch</code> starts trunk on 5174 beside a backend on 8731 for
+working on styles and markup; to exercise the app end to end, build the UI and
+open the server&#39;s own port (<code>scripts/dev.ps1</code>). The release profile is
+<code>opt-level = &quot;s&quot;</code> with LTO, since the bundle is downloaded or embedded, not
+hot-looped.</p>
+<p>The UI tests run natively because the reducer and markdown rules are plain
+functions: <code>cargo test</code> in <code>ui/</code> needs no browser and no wasm runtime. Visual
+checks were done against a live mock server (<code>JYNUU_MOCK_MODEL=1</code>) at 1440×940
+and 900×700 in light and dark schemes; <code>docs/images/window.png</code> is the 1440×940
+light capture.</p>
+<h2 id="changing-the-ui-safely">Changing the UI safely</h2>
+<ol>
+<li>Read the token block in <code>ui/style.css</code> first. If a colour you need does not
+exist, add a token in both schemes rather than a literal in a rule.</li>
+<li>Keep the shell structure (<code>shell → sidebar + main-col → topbar + body</code>) so
+the responsive rules keep applying.</li>
+<li>Run <code>cargo test</code> in <code>ui/</code> (reducer rules) and <code>cargo check --target wasm32-unknown-unknown</code> before building.</li>
+<li>Build with <code>trunk build --release</code> and look at the window at 1440×940, in
+dark mode, and at ≤900px with the rail closed and open.</li>
+<li>If you touch a control with a menu, verify that clicking outside it closes
+it — see the <code>backdrop-filter</code> note above.</li>
+</ol>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="agent.html"><span>Previous</span><strong>The agent</strong></a><a class="doc-pager-link next" href="protocol.html"><span>Next</span><strong>Protocol</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

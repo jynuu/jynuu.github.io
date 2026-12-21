@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Architecture — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Architecture" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html" class="active" aria-current="page">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="architecture">Architecture</h1>
+<p>Jynuu is one process tree: a server that also serves the UI, a desktop shell
+that frames it, and — when a real model is loaded — one <code>llama-server</code> child.
+This document describes the pieces, how a request moves through them, where
+state lives, and how the app is configured.</p>
+<h2 id="workspace">Workspace</h2>
+<p>The repository is a Cargo workspace of seven crates plus the Tauri shell. The UI
+is a separate wasm workspace (<code>ui/</code>, excluded from the root workspace) built by
+<code>trunk</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Owns</th>
+<th>Key files</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jynuu-protocol</code></td>
+<td>The wire contract shared by both sides: <code>ClientEvent</code>, <code>ServerEvent</code>, <code>Plan</code>, <code>PlanStep</code>, <code>ToolInfo</code>, <code>DocumentRef</code>, <code>TaskAction</code>, <code>MemoryAction</code></td>
+<td><code>src/lib.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-core</code></td>
+<td>Runtime configuration and caps, the model catalogue, presets, mode resolution, prompt rendering, the GGUF reader and model profile, triage, fan-out planning, the token cleaner, GPU probe, errors</td>
+<td><code>config.rs</code>, <code>catalog.rs</code>, <code>presets.rs</code>, <code>modes.rs</code>, <code>profile.rs</code>, <code>prompt.rs</code>, <code>triage.rs</code>, <code>gguf.rs</code>, <code>fanout.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-llm</code></td>
+<td><code>InferenceEngine</code> and its two implementations (<code>LlamaServerEngine</code>, <code>MockEngine</code>), the engine child and its pid-file recovery, <code>ModelManager</code>, hardware sizing, thinking budgets, request recording</td>
+<td><code>engine.rs</code>, <code>llama_server.rs</code>, <code>manager.rs</code>, <code>hardware.rs</code>, <code>mock.rs</code>, <code>budget.rs</code>, <code>recorder.rs</code>, <code>types.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-store</code></td>
+<td>SQLite persistence for sessions, messages, plans and activity rows</td>
+<td><code>src/lib.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-agent</code></td>
+<td>The agent: the model-led loop and the planned path, tools, registry, orchestrator, context packing, verification, rollback, durable tasks, workspace memory, benchmarks</td>
+<td><code>turn.rs</code>, <code>agent.rs</code>, <code>planner.rs</code>, <code>orchestrator.rs</code>, <code>registry.rs</code>, <code>tools/</code>, <code>context/</code>, <code>task/</code>, <code>workspace_memory/</code></td>
+</tr>
+<tr>
+<td><code>jynuu-office</code></td>
+<td>The document writers and readers: <code>.pptx</code>, <code>.docx</code>, <code>.xlsx</code>, PDF, and the OOXML package validator they share</td>
+<td><code>deck.rs</code>, <code>deck_read.rs</code>, <code>document.rs</code>, <code>docx_edit.rs</code>, <code>docx_read.rs</code>, <code>workbook.rs</code>, <code>workbook_read.rs</code>, <code>pdf.rs</code>, <code>ooxml.rs</code>, <code>props.rs</code>, <code>text.rs</code></td>
+</tr>
+<tr>
+<td><code>jynuu-api</code></td>
+<td>The <code>jynuu-server</code> binary: axum routes, the <code>/ws</code> socket, the run recorder, context controls, model download, feedback, static UI and SPA fallback</td>
+<td><code>main.rs</code>, <code>lib.rs</code>, <code>routes.rs</code>, <code>ws.rs</code>, <code>state.rs</code>, <code>recorder.rs</code>, <code>download.rs</code>, <code>feedback.rs</code>, <code>context_control.rs</code>, <code>guard.rs</code></td>
+</tr>
+<tr>
+<td><code>src-tauri</code></td>
+<td>The desktop shell <code>jynuu-desktop</code>: starts the server on a free port and opens a window on it</td>
+<td><code>src/main.rs</code>, <code>tauri.conf.json</code></td>
+</tr>
+<tr>
+<td><code>ui/</code></td>
+<td>The Leptos CSR frontend (<code>jynuu-ui</code>), its stylesheet and assets</td>
+<td><code>src/</code>, <code>style.css</code>, <code>index.html</code>, <code>assets/</code></td>
+</tr>
+</tbody></table>
+<p><code>jynuu-core/src/config.rs</code> is the single home of caps and budgets. <code>AGENTS.md</code>
+carries the table of every cap with the constant and module that enforce it.</p>
+<h2 id="processes">Processes</h2>
+<pre><code>┌──────────────────────────────────────────────────────────────┐
+│ jynuu-desktop (Tauri, optional)                              │
+│   starts the server task on a free port, opens a webview on  │
+│   http://127.0.0.1:&lt;port&gt;; kills the recorded engine on exit │
+└───────────────┬──────────────────────────────────────────────┘
+                │ (or a browser tab on JYNUU_PORT)
+┌───────────────▼──────────────────────────────────────────────┐
+│ jynuu-server (crates/jynuu-api)                              │
+│   axum: /api/*, /ws, static ui/dist at / with SPA fallback   │
+│   AppState: config, store, ModelManager, tasks, hub, ...     │
+│   ModelManager ── one lock, one Arc&lt;dyn InferenceEngine&gt;     │
+└───────────────┬──────────────────────────────────────────────┘
+                │ HTTP/SSE  /v1/chat/completions
+┌───────────────▼──────────────────────────────────────────────┐
+│ llama-server (stock llama.cpp, managed child)                │
+│   pid file under the data dir; reaped on unload and on exit  │
+└──────────────────────────────────────────────────────────────┘
+</code></pre>
+<ul>
+<li><strong>The server is the app.</strong> <code>jynuu-server</code> binds <code>JYNUU_HOST:JYNUU_PORT</code>
+(default <code>127.0.0.1:8731</code>) and prints <code>JYNUU_SERVER_LISTENING=http://&lt;addr&gt;</code>
+once listening, which is what the launchers and the desktop shell read.
+<code>POST /api/shutdown</code> unloads the engine and closes the listener gracefully.</li>
+<li><strong>The desktop shell is a frame.</strong> <code>src-tauri/src/main.rs</code> spawns the axum
+router in-process on an ephemeral port (falling back to <code>8731</code> after a 10 s
+wait), opens a window titled <code>Jynuu - &lt;catalogue label&gt;</code> at 1440×940 (minimum
+960×640), and on exit stops the engine by the pid file under the data dir.
+The frontend is built into <code>ui/dist</code> and embedded by Tauri.</li>
+<li><strong>The engine is a child, never an in-process library.</strong> The boundary keeps
+the build free of <code>libclang</code>/CUDA toolchains, lets an engine crash be observed
+and recovered, and matches the runtime the model card documents. Requests go
+to its OpenAI-compatible <code>/v1/chat/completions</code> endpoint with streaming.</li>
+<li><strong><code>MockEngine</code> replaces the child</strong> when <code>JYNUU_MOCK_MODEL=1</code>: canned,
+deterministic replies that exercise the real loop, tools and UI without a
+model or <code>llama-server</code> on the machine.</li>
+</ul>
+<p><code>ModelManager</code> enforces the one-engine rule: loads are serialized behind a
+lock, an unload waits for an in-flight load, and every call goes through the
+same <code>Arc&lt;dyn InferenceEngine&gt;</code>. The pid file is the recovery path on Windows
+and Unix, where the child is not tied to the server&#39;s lifetime: <code>reap_orphan</code>
+kills only a <code>llama-server</code> whose parent is gone (on Unix that includes a
+process reparented to init), and the exit hook stops the recorded pid without
+waiting on a manager lock a load may still hold. <code>jynuu-server</code> unloads on
+<code>POST /api/shutdown</code>, Ctrl+C and, on Unix, SIGTERM.</p>
+<h2 id="how-a-request-travels">How a request travels</h2>
+<p>A chat message is a <code>ClientEvent::AgentStart</code> on <code>/ws</code>
+(<code>crates/jynuu-api/src/ws.rs</code>). The handler resolves the mode and preset,
+merges the workspace&#39;s remembered tool activation with the client&#39;s
+<code>active_tools</code> (the preset may only narrow it), builds an <code>AgentRun</code>, mints or
+loads the run state, and calls <code>Agent::run_loop</code> (<code>crates/jynuu-agent/src/turn.rs</code>).
+The loop drives the model and the tools and reports through a <code>Transport</code> that
+emits <code>ServerEvent</code>s on the socket; the same events are recorded so a replayed
+session redraws the turn. <code>AgentComplete</code> / <code>MessageComplete</code> ends the turn and
+the reply, plan and activity rows are written to SQLite.</p>
+<p>The planned path (<code>Agent::run</code>, <code>crates/jynuu-agent/src/agent.rs</code>) is still
+used for direct questions, deterministic fan-out, rollback and the tests. Both
+paths share the orchestrator, approvals, sandbox, backups, acceptance probes,
+verification, the report and run-state persistence. See
+<a href="agent.html">AGENT.md</a> for the loop itself.</p>
+<p>The REST side is for state rather than live events: listing and editing
+sessions, reading a stored turn, switching workspace, loading or downloading a
+model, toggling tools, steering tasks, reading context usage.</p>
+<h2 id="storage">Storage</h2>
+<h3 id="data-directory-jynuudatadir-default-dirsdatadirjynuu">Data directory (<code>JYNUU_DATA_DIR</code>, default <code>dirs::data_dir()/jynuu</code>)</h3>
+<p>On Windows that is <code>%APPDATA%/jynuu</code>; on Linux <code>~/.local/share/jynuu</code>; on macOS
+<code>~/Library/Application Support/jynuu</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Owner</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sessions.db</code></td>
+<td><code>jynuu-store</code></td>
+<td>Conversations: sessions, messages, the plan as it ended, activity rows</td>
+</tr>
+<tr>
+<td><code>last_model.txt</code></td>
+<td><code>config.rs</code></td>
+<td>The last model the user loaded; a missing file reads as &quot;no choice&quot;</td>
+</tr>
+<tr>
+<td><code>workspace.txt</code>, <code>recent_workspaces.txt</code></td>
+<td><code>config.rs</code></td>
+<td>The remembered workspace and up to 8 recent folders</td>
+</tr>
+<tr>
+<td><code>runs/&lt;run_id&gt;/state.json</code></td>
+<td><code>run_state.rs</code></td>
+<td>A turn&#39;s resume point: message, goal, steps, stop reason; replaced atomically via <code>state.json.tmp</code> + rename</td>
+</tr>
+<tr>
+<td><code>runs/&lt;run_id&gt;/events.jsonl</code></td>
+<td><code>run_state.rs</code></td>
+<td>Append-only job log, rotated to <code>events.1.jsonl</code> at 1 MiB; 20 finished runs kept, unfinished runs never pruned</td>
+</tr>
+<tr>
+<td><code>tasks/&lt;id&gt;/task.json</code></td>
+<td><code>task/store.rs</code></td>
+<td>A durable task: requirements, budget, jobs, status; atomic replace</td>
+</tr>
+<tr>
+<td><code>tasks/&lt;id&gt;/events.jsonl</code></td>
+<td><code>task/store.rs</code></td>
+<td>Task job log, rotated at 1 MiB; 40 finished tasks kept; up to 8 checkpoints per task</td>
+</tr>
+<tr>
+<td><code>workspace-memory/&lt;workspace-id&gt;/index.json</code></td>
+<td><code>workspace_memory/index.rs</code></td>
+<td>The derived index for one folder: file inventory, chunks, knowledge items. A corrupt index is moved aside and rebuilt</td>
+</tr>
+<tr>
+<td><code>llama-server.pid</code></td>
+<td><code>jynuu-llm</code></td>
+<td>The <code>llama-server</code> child this app owns, for exit and orphan recovery</td>
+</tr>
+</tbody></table>
+<p>A run is what one turn did; a task is what the user is owed. They are kept
+apart on purpose: a resume reads the task, a report reads the run, and neither
+reconstructs the other.</p>
+<h3 id="the-workspace-the-user39s-folder">The workspace (the user&#39;s folder)</h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>user files</td>
+<td>Everything the agent reads and writes</td>
+</tr>
+<tr>
+<td><code>.jynuu-tools.json</code></td>
+<td>The per-workspace tool activation and its defaults version</td>
+</tr>
+<tr>
+<td><code>.jynuu/shell-output/sh_&lt;id&gt;.out</code></td>
+<td>Full output of long or background commands; 20 files, 64 MiB each, referenced from clipped tool results</td>
+</tr>
+<tr>
+<td><code>_backups/</code></td>
+<td>Copies kept before overwriting or deleting a file, used by <code>restore_file</code> and rollback</td>
+</tr>
+</tbody></table>
+<p>Nothing else of the app&#39;s lives in the workspace: runs, tasks and memory are
+under the data directory, so a user&#39;s folder never collects the app&#39;s
+bookkeeping.</p>
+<h2 id="http-api">HTTP API</h2>
+<p>All routes are mounted by <code>crates/jynuu-api/src/lib.rs</code> and implemented in
+<code>routes.rs</code> (tasks, files, workspace, sessions, model, tools, context) and the
+supporting modules. Anything not under <code>/api</code> or <code>/ws</code> is served from
+<code>JYNUU_UI_DIST</code> (default <code>cwd/ui/dist</code>; the desktop shell falls back to the
+bundle&#39;s resource directory, then <code>ui/dist</code> next to its executable, when the
+working directory has none) with an SPA fallback to <code>index.html</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method &amp; path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/health</code></td>
+<td>Liveness probe</td>
+</tr>
+<tr>
+<td><code>GET /api/version</code></td>
+<td>App name and version</td>
+</tr>
+<tr>
+<td><code>GET /api/model/status</code></td>
+<td>Loaded model, load state, last tok/s, last error</td>
+</tr>
+<tr>
+<td><code>POST /api/model/load</code></td>
+<td>Load a model from the catalogue or an explicit path</td>
+</tr>
+<tr>
+<td><code>POST /api/model/unload</code></td>
+<td>Unload the engine</td>
+</tr>
+<tr>
+<td><code>GET /api/model/download</code></td>
+<td>Download progress for the catalogue model</td>
+</tr>
+<tr>
+<td><code>POST /api/model/download</code></td>
+<td>Start a download (resumes a <code>.part</code> from its current offset)</td>
+</tr>
+<tr>
+<td><code>POST /api/model/download/cancel</code></td>
+<td>Stop the running download, keeping its <code>.part</code> file</td>
+</tr>
+<tr>
+<td><code>GET /api/models</code></td>
+<td>Catalogue entries with presence and shard status</td>
+</tr>
+<tr>
+<td><code>GET /api/models/folder</code></td>
+<td>The live models folder (chosen in the menu, else default)</td>
+</tr>
+<tr>
+<td><code>POST /api/models/folder</code></td>
+<td>Choose the models folder by path; remembered in <code>models_dir.txt</code></td>
+</tr>
+<tr>
+<td><code>POST /api/models/pick-folder</code></td>
+<td>Open the native folder dialog for the models folder or a download destination</td>
+</tr>
+<tr>
+<td><code>GET /api/tools</code></td>
+<td>Every known tool with <code>default_active</code>, <code>available</code>, <code>requires_approval</code></td>
+</tr>
+<tr>
+<td><code>POST /api/tools/toggle</code></td>
+<td>Turn one tool on or off for the workspace</td>
+</tr>
+<tr>
+<td><code>GET /api/presets</code></td>
+<td>Shipped presets and their tool policy</td>
+</tr>
+<tr>
+<td><code>GET /api/thinking</code></td>
+<td>Thinking levels this model can distinguish, with descriptions</td>
+</tr>
+<tr>
+<td><code>GET /api/agent/mode</code></td>
+<td>Resolved preset and where it came from (<code>pinned</code>, <code>message</code>, <code>remembered</code>, <code>workspace</code>, <code>default</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/system/resources</code></td>
+<td>CPU, RAM and GPU readings</td>
+</tr>
+<tr>
+<td><code>GET /api/sessions</code></td>
+<td>List sessions</td>
+</tr>
+<tr>
+<td><code>POST /api/sessions</code></td>
+<td>Create a session</td>
+</tr>
+<tr>
+<td><code>GET /api/sessions/{id}</code></td>
+<td>One session with its stored turns</td>
+</tr>
+<tr>
+<td><code>DELETE /api/sessions/{id}</code></td>
+<td>Delete a session</td>
+</tr>
+<tr>
+<td><code>GET /api/sessions/{id}/messages</code></td>
+<td>Messages of a session, newest first within the history budget</td>
+</tr>
+<tr>
+<td><code>POST /api/sessions/{id}/messages</code></td>
+<td>Append a message</td>
+</tr>
+<tr>
+<td><code>GET /api/sessions/{id}/run</code></td>
+<td>The newest run state for the session</td>
+</tr>
+<tr>
+<td><code>GET /api/sessions/{id}/context</code></td>
+<td>Derived session memory and checkpoint</td>
+</tr>
+<tr>
+<td><code>GET /api/context/usage</code></td>
+<td>Context usage by layer and headroom</td>
+</tr>
+<tr>
+<td><code>GET /api/files</code></td>
+<td>List a workspace folder</td>
+</tr>
+<tr>
+<td><code>GET /api/files/raw</code></td>
+<td>Serve a workspace file (for the reading pane)</td>
+</tr>
+<tr>
+<td><code>GET /api/workspace</code></td>
+<td>Current workspace and its summary</td>
+</tr>
+<tr>
+<td><code>POST /api/workspace</code></td>
+<td>Switch workspace</td>
+</tr>
+<tr>
+<td><code>GET /api/workspace/recent</code></td>
+<td>Recent folders, newest first, existing only</td>
+</tr>
+<tr>
+<td><code>POST /api/workspace/pick</code></td>
+<td>Open the native folder picker</td>
+</tr>
+<tr>
+<td><code>GET /api/tasks</code></td>
+<td>Durable tasks snapshot</td>
+</tr>
+<tr>
+<td><code>GET /api/tasks/{id}</code></td>
+<td>One task view</td>
+</tr>
+<tr>
+<td><code>POST /api/tasks/{id}/control</code></td>
+<td>Pause, resume, cancel or reload a task</td>
+</tr>
+<tr>
+<td><code>POST /api/feedback</code></td>
+<td>Send feedback (local file or GitHub issue; see <code>feedback.rs</code>)</td>
+</tr>
+<tr>
+<td><code>POST /api/shutdown</code></td>
+<td>Unload the engine and stop the server</td>
+</tr>
+<tr>
+<td><code>GET /ws</code></td>
+<td>WebSocket upgrade — the live channel</td>
+</tr>
+</tbody></table>
+<p>The WebSocket vocabulary is documented in <a href="protocol.html">PROTOCOL.md</a>.</p>
+<h2 id="configuration">Configuration</h2>
+<p>Read once at startup by <code>AppConfig::from_env</code> (<code>crates/jynuu-core/src/config.rs</code>);
+the handful of turn and feedback settings are read when used.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>JYNUU_PORT</code></td>
+<td><code>8731</code></td>
+<td>HTTP and WebSocket port</td>
+</tr>
+<tr>
+<td><code>JYNUU_HOST</code></td>
+<td><code>127.0.0.1</code></td>
+<td>Bind address</td>
+</tr>
+<tr>
+<td><code>JYNUU_WORKSPACE</code></td>
+<td><code>./agent_workspace</code></td>
+<td>Workspace root; an explicit value is not overridden by the remembered folder</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODELS_DIR</code></td>
+<td><code>./models</code> if it exists, else <code>&lt;data_dir&gt;/models</code></td>
+<td>Where GGUFs live</td>
+</tr>
+<tr>
+<td><code>JYNUU_DATA_DIR</code></td>
+<td>OS data dir + <code>/jynuu</code></td>
+<td>Sessions, runs, tasks, workspace memory</td>
+</tr>
+<tr>
+<td><code>JYNUU_UI_DIST</code></td>
+<td><code>./ui/dist</code></td>
+<td>Built UI to serve</td>
+</tr>
+<tr>
+<td><code>JYNUU_LLAMA_SERVER</code></td>
+<td>vendor runtime folder (<code>bin-cuda</code> / <code>bin-rocm</code> / <code>bin-vulkan</code>, or <code>bin-cpu</code> in the CPU build), then <code>bin/</code>, then <code>PATH</code></td>
+<td>The <code>llama-server</code> executable</td>
+</tr>
+<tr>
+<td><code>JYNUU_MODEL</code></td>
+<td>discovered</td>
+<td>Explicit GGUF path; else <code>last_model.txt</code>; else the catalogue&#39;s preferred file in the models dir</td>
+</tr>
+<tr>
+<td><code>JYNUU_CONTEXT</code></td>
+<td><code>32768</code></td>
+<td>Context window requested; clamped to <code>MAX_CONTEXT</code> (262144) and to what RAM can hold</td>
+</tr>
+<tr>
+<td><code>JYNUU_GPU_LAYERS</code></td>
+<td><code>99</code></td>
+<td><code>-ngl</code> for the engine</td>
+</tr>
+<tr>
+<td><code>JYNUU_CPU_ONLY</code></td>
+<td>off (always on in the <code>cpu-only</code> build)</td>
+<td>CPU and RAM only: no layer, KV cache or host op goes to a device, and the child cannot see one</td>
+</tr>
+<tr>
+<td><code>JYNUU_THREADS</code></td>
+<td>engine decides</td>
+<td><code>-t</code> for the engine; <code>0</code> or unset counts physical cores, capped at <code>MAX_THREADS</code> (8)</td>
+</tr>
+<tr>
+<td><code>JYNUU_MOCK_MODEL</code></td>
+<td>off</td>
+<td>Use the canned mock engine</td>
+</tr>
+<tr>
+<td><code>JYNUU_ALLOW_ANY_MODEL</code></td>
+<td>off</td>
+<td>Skip the pinned-model gate (development only)</td>
+</tr>
+<tr>
+<td><code>JYNUU_REASONING_EFFORT</code></td>
+<td><code>xhigh</code></td>
+<td>Default thinking level: <code>off</code>, <code>low</code>, <code>medium</code> or <code>xhigh</code>; the composer overrides per message</td>
+</tr>
+<tr>
+<td><code>JYNUU_DRAFT_MODEL</code></td>
+<td>unset</td>
+<td>A smaller same-architecture GGUF to speculate with; must be an existing file</td>
+</tr>
+<tr>
+<td><code>JYNUU_MAX_CALLS_PER_TURN</code></td>
+<td>unlimited</td>
+<td>Optional call ceiling for a turn; zero is ignored</td>
+</tr>
+<tr>
+<td><code>JYNUU_TURN_WALL_CLOCK_SECS</code></td>
+<td>unlimited</td>
+<td>Optional wall-clock ceiling for a turn; zero is ignored</td>
+</tr>
+<tr>
+<td><code>JYNUU_AGENT_STEP_NOTES</code></td>
+<td>on</td>
+<td><code>0</code> disables the short step notes the planned path asks the model for</td>
+</tr>
+<tr>
+<td><code>JYNUU_FEEDBACK_REPO</code></td>
+<td><code>GGUFloader/jynuu</code></td>
+<td>Repository a GitHub-issue feedback goes to</td>
+</tr>
+<tr>
+<td><code>JYNUU_FEEDBACK_TOKEN</code> (or <code>GITHUB_TOKEN</code>)</td>
+<td>unset</td>
+<td>When set, feedback is filed as a GitHub issue instead of written locally</td>
+</tr>
+<tr>
+<td><code>JYNUU_SERVER_LISTENING</code></td>
+<td>printed</td>
+<td>Set by the server on stdout once listening; read by launchers</td>
+</tr>
+<tr>
+<td><code>JYNUU_SOFFICE</code></td>
+<td>found on <code>PATH</code> / usual install folders</td>
+<td><code>soffice</code> for <code>scripts/render-check.sh</code> and <code>scripts/render-check.ps1</code></td>
+</tr>
+<tr>
+<td><code>JYNUU_REQUIRE_UI</code></td>
+<td><code>0</code></td>
+<td><code>init.sh</code>: treat a skipped UI check or build as a failure</td>
+</tr>
+</tbody></table>
+<p>Boolean variables accept <code>1</code>, <code>true</code>, <code>yes</code> or <code>on</code> (case-insensitive).</p>
+<h2 id="the-model-the-catalogue-and-the-engine">The model, the catalogue and the engine</h2>
+<ul>
+<li><strong>Catalogue.</strong> <code>jynuu-core/src/catalog.rs</code> owns which models exist, which
+files each one is, the download URLs and the preference order. A model is a
+<em>set of files</em> — a 35B GGUF ships in shards and llama.cpp opens only the
+first — so the gate accepts only the first shard, the picker shows one row per
+model, and a model is present only when every file is. The shipped model is
+Qwen4 35B A3B <code>UD-Q4_K_M</code> in two shards.</li>
+<li><strong>Identity.</strong> <code>profile::profile_for</code> reads the GGUF header and the chat
+template. A template that never mentions <code>reasoning_effort</code> ignores the
+setting, so <code>/api/thinking</code> offers only the levels the model can tell apart
+and the engine sends no switch the template does not read. The profile also
+carries the size tier that bounds plan steps and replayed history.</li>
+<li><strong>Sizing before launch.</strong> <code>hardware::fit_context</code> gives the KV cache a share
+of the RAM left after the weights; the smaller of that and <code>JYNUU_CONTEXT</code>
+becomes <code>-c</code>. Weights that do not fit are refused with the shortfall instead
+of being paged in. An MoE model is planned rather than merely sized
+(<code>resource_planner.rs</code>): where the experts live is the question, and a dense
+model falls through to the simpler gate. Threads default to the physical core
+count capped at 8; a typed count wins.</li>
+<li><strong>Engine flags.</strong> <code>llama_server.rs</code> passes <code>--host</code>, <code>--port</code>, <code>-c</code>, <code>-fa</code>,
+<code>--jinja</code>, <code>-ngl</code>, <code>-t</code> (and the thinking ceiling). Sampling is the model
+card&#39;s: thinking/answer at temperature 1.0, agent JSON at 0.6 with a small
+repetition penalty, instruct at 0.7; <code>min_p</code> is passed explicitly because
+llama.cpp&#39;s own default would truncate the distribution the card specifies.</li>
+<li><strong>Thinking.</strong> <code>ReasoningEffort</code> has four levels with fixed budgets (<code>off</code> 0,
+<code>low</code> 256, <code>medium</code> 768, <code>xhigh</code> 2048 tokens). <code>off</code> travels as
+<code>enable_thinking: false</code> because the template validates <code>reasoning_effort</code>
+against three values only. <code>budget_for</code> adds the level&#39;s thinking budget on
+top of each call&#39;s purpose budget; the engine is started with the ceiling, so
+no call can think past it.</li>
+<li><strong>Warm prefix.</strong> After a model reports ready, <code>warm.rs</code> reads the shared
+system prefix into the engine&#39;s prompt cache while the window still says
+&quot;loading&quot;, so the first message does not wait for a cold prefill.</li>
+</ul>
+<h2 id="build-checks-and-packaging">Build, checks and packaging</h2>
+<pre><code class="language-powershell">cargo check --workspace
+cargo test --workspace
+cd ui; cargo check --target wasm32-unknown-unknown
+cd ui; cargo test
+cd ui; trunk build --release
+</code></pre>
+<p><code>./init.sh</code> runs the Rust checks, the native UI tests and, when the tools are
+installed, the wasm check and the release UI build; <code>JYNUU_REQUIRE_UI=1</code> makes a
+skip a failure. <code>cargo tauri build</code> packages the desktop app and refuses a
+release build while <code>ui/dist</code> still holds the placeholder — build the UI first.
+The installer ships the server and the UI (<code>ui/dist</code> as a Tauri resource; see
+<code>docs/DEVELOPMENT.md</code> for the GitHub Linux packages workflow); the weights and
+<code>llama-server</code> are fetched on the target machine into <code>models/</code> and <code>bin/</code>,
+which keeps the Linux bundle small. <code>scripts/package-desktop.ps1</code> builds two
+full Windows installers instead: CPU (<code>--features cpu-only</code>, complete
+<code>bin-cpu/</code> runtime) and CUDA (<code>gpu-cuda</code>, complete <code>bin-cuda/</code> runtime with
+<code>ggml-cuda.dll</code>, cudart, cuBLAS and cuBLASLt), each compiled with its own
+product name and bundled runtime.</p>
+<p>See <a href="development.html">DEVELOPMENT.md</a> for the full command set and the
+benchmark binaries.</p>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="development.html"><span>Previous</span><strong>Development</strong></a><a class="doc-pager-link next" href="agent.html"><span>Next</span><strong>The agent</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jynuu — a model runner and a coworker in one 27.5 MB app</title>
+  <meta name="description" content="Most local AI means two big installs: a model runner like Ollama and a coworker app. Jynuu puts both in one 27.5 MB native app that runs Qwen4 35B A3B on your own machine, edits files in a sandboxed workspace, runs commands behind approval, and builds real documents." />
+  <link rel="icon" href="assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#top" aria-label="Jynuu home">
+        <img src="assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="#why">Why</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <p class="eyebrow">Local-first desktop agent</p>
+          <h1>Ollama + a coworker.<br />One <span class="mark">27.5 MB</span> app.</h1>
+          <p class="lead">
+            Most local AI means <strong>two big installs</strong>: a model runner
+            like Ollama and a coworker app to do the work. Jynuu is
+            <strong>both in one native app</strong> — it runs
+            <strong>Qwen4 35B A3B</strong> on your machine and works inside one
+            folder you choose: reading and editing files, running commands
+            behind approval, and building real Word, Excel and PowerPoint files.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe">Download for Windows</a>
+            <a class="btn" href="#download">Download for Linux</a>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu">View on GitHub</a>
+          </div>
+          <p class="note">Windows x64 and Linux x64 installers. <strong>Free and open source (MIT).</strong></p>
+        </div>
+
+        <figure class="shot">
+          <img src="assets/window.png" alt="The Jynuu window, showing a chat with a task, live steps and an answer." width="1280" height="800" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="why" id="why">
+      <div class="wrap">
+        <p class="eyebrow">Why we built Jynuu</p>
+        <h2>Two big apps for one job. We made it one.</h2>
+        <p class="lead narrow">
+          To get AI working on your own machine today, you usually install
+          <strong>two things</strong>: a model runner such as <strong>Ollama</strong>,
+          and a separate <strong>coworker app</strong> to actually get work done.
+          Each one ships its own runtime, its own updater and its own disk
+          footprint — <strong>large downloads that take real space</strong> before
+          you have even pulled a model. We wanted the runner and the coworker in
+          a <strong>single app that stays small</strong>.
+        </p>
+
+        <div class="compare">
+          <article class="compare-card old">
+            <p class="tag">The usual way</p>
+            <h3>Two large apps, stacked</h3>
+            <div class="stack">
+              <div class="stack-item">
+                <strong>Model runner</strong>
+                <span>e.g. Ollama — a large installer with its own runtime and updater</span>
+              </div>
+              <div class="stack-plus" aria-hidden="true">+</div>
+              <div class="stack-item">
+                <strong>Coworker agent app</strong>
+                <span>A second large installer with its own runtime and updater</span>
+              </div>
+            </div>
+            <ul class="compare-list">
+              <li>Two downloads and two installs to keep updated</li>
+              <li>Two runtimes and two background services</li>
+              <li>More disk space and more RAM used before the model is even loaded</li>
+            </ul>
+          </article>
+
+          <article class="compare-card new">
+            <p class="tag">With Jynuu</p>
+            <h3>One <span class="mark">27.5 MB</span> app</h3>
+            <div class="stack">
+              <div class="stack-item big">
+                <strong>Jynuu — 27.5 MB installer</strong>
+                <span class="split">
+                  <em>Model runtime</em>
+                  <em>Coworker agent</em>
+                </span>
+              </div>
+            </div>
+            <ul class="compare-list">
+              <li>One download, one install, one app to update</li>
+              <li>The model runtime (<code>llama-server</code>) and the agent ship together</li>
+              <li>Native Rust — no Python, no Electron, no second runtime</li>
+            </ul>
+          </article>
+          <span class="compare-vs" aria-hidden="true">vs</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <strong>27.5 MB</strong>
+            <span>Windows installer, model runtime included</span>
+          </div>
+          <div class="stat">
+            <strong>2 in 1</strong>
+            <span>Model runner + coworker agent in one app</span>
+          </div>
+          <div class="stat">
+            <strong>0</strong>
+            <span>Python or Electron dependencies</span>
+          </div>
+          <div class="stat">
+            <strong>1</strong>
+            <span>Folder the agent is allowed to touch</span>
+          </div>
+        </div>
+        <p class="note">
+          <strong>The 27.5 MB is the whole app.</strong> The only big download is
+          the model itself — Qwen4 35B A3B, <strong>about 33 GB</strong> — because
+          that is what a 35B model weighs.
+        </p>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="wrap">
+        <h2>Simple by design</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Runs on your machine</h3>
+            <p>Jynuu runs <strong>one model, Qwen4 35B A3B</strong>, on stock llama.cpp. Your files and prompts <strong>stay on your computer</strong>.</p>
+          </article>
+          <article class="card">
+            <h3>Works in one folder</h3>
+            <p>Every path is checked against <strong>the folder you pick</strong>. Reads and edits run. Shell commands and deletions <strong>ask first</strong>, and you see the diff.</p>
+          </article>
+          <article class="card">
+            <h3>Shows its work</h3>
+            <p>One model call picks one tool call or a finish. <strong>Each step and thought streams beside the answer</strong>, so you can see how it got there.</p>
+          </article>
+          <article class="card">
+            <h3>Checks the result</h3>
+            <p><strong>Done means the files agree.</strong> Jynuu probes the folder and reads files back before it says a job is complete.</p>
+          </article>
+          <article class="card">
+            <h3>Real documents</h3>
+            <p>It writes <strong>.docx, .xlsx and .pptx</strong> files with no third-party document library, and checks each file the way a viewer would.</p>
+          </article>
+          <article class="card">
+            <h3>No Python</h3>
+            <p>Everything is <strong>Rust</strong>: the server, the interface, the agent and the document writers. You install <strong>no interpreter or package set</strong>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="downloads" id="download">
+      <div class="wrap">
+        <h2>Download Jynuu 0.1.0</h2>
+        <p class="lead narrow">
+          <strong>Every installer bundles the app and its runtime.</strong> The model
+          — Qwen4 35B A3B, <strong>about 33 GB</strong> — is not included: the app
+          downloads it on first launch, or uses a GGUF in <code>models/</code>
+          beside the executable.
+        </p>
+
+        <div class="downloads-grid">
+          <article class="download-card featured">
+            <p class="tag">Windows · x64</p>
+            <h3>Jynuu CPU</h3>
+            <p class="file">Jynuu-0.1.0-CPU-x64-setup.exe · 27.5 MB</p>
+            <p>CPU and RAM only. CPU-only mode compiled in, complete CPU <code>llama-server</code> runtime bundled. Installs as “Jynuu CPU”.</p>
+            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe">Download for Windows</a>
+            <p class="size">27.5 MB · Windows x64</p>
+          </article>
+
+          <article class="download-card">
+            <p class="tag">Linux · Debian / Ubuntu</p>
+            <h3>.deb package</h3>
+            <p class="file">Jynuu_0.1.0_amd64.deb · 14.5 MB</p>
+            <p>Install with <code>sudo apt install ./Jynuu_0.1.0_amd64.deb</code>.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu_0.1.0_amd64.deb">Download .deb</a>
+            <p class="size">14.5 MB · Debian / Ubuntu x64</p>
+          </article>
+
+          <article class="download-card">
+            <p class="tag">Linux · Fedora / RHEL</p>
+            <h3>.rpm package</h3>
+            <p class="file">Jynuu-0.1.0-1.x86_64.rpm · 14.5 MB</p>
+            <p>Install with <code>sudo rpm -i Jynuu-0.1.0-1.x86_64.rpm</code>.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-1.x86_64.rpm">Download .rpm</a>
+            <p class="size">14.5 MB · Fedora / RHEL x64</p>
+          </article>
+
+          <article class="download-card">
+            <p class="tag">Linux · portable</p>
+            <h3>AppImage</h3>
+            <p class="file">Jynuu_0.1.0_amd64.AppImage · 91.9 MB</p>
+            <p>Mark it executable with <code>chmod +x</code> and run it — no install step.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu_0.1.0_amd64.AppImage">Download AppImage</a>
+            <p class="size">91.9 MB · Linux x64</p>
+          </article>
+        </div>
+
+        <p class="download-note">
+          Release notes and checksums: <a href="https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu">v0.1.0-cpu</a>
+          · <a href="https://github.com/GGUFloader/jynuu/releases">all releases</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="start" id="start">
+      <div class="wrap">
+        <h2>Get started</h2>
+        <p class="lead narrow">
+          Install with a download above, or run from source. The first launch
+          needs <strong>about 33 GB of free disk space</strong> for the model.
+        </p>
+
+        <div class="steps">
+          <article class="step">
+            <h3>Windows</h3>
+            <p>Run the setup and launch <strong>Jynuu CPU</strong>. On first launch the window downloads the model, or uses a GGUF in <code>models\</code> beside the executable.</p>
+            <pre><code>Jynuu-0.1.0-CPU-x64-setup.exe</code></pre>
+          </article>
+          <article class="step">
+            <h3>Linux</h3>
+            <p>Install the .deb or .rpm, or run the AppImage. Put a Linux <code>llama-server</code> on your <code>PATH</code> (or set <code>JYNUU_LLAMA_SERVER</code>), and point <code>JYNUU_MODELS_DIR</code> at an existing model folder to skip the download.</p>
+            <pre><code>sudo apt install ./Jynuu_0.1.0_amd64.deb
+JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
+          </article>
+        </div>
+
+        <p class="center">
+          <a class="btn primary" href="https://github.com/GGUFloader/jynuu#quick-start">Build from source</a>
+          <a class="btn" href="docs/index.html">Documentation</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="#top">
+        <img src="assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Docs home — Jynuu documentation</title>
+  <meta name="description" content="Jynuu documentation: Docs home" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" href="index.html" aria-current="page">Docs</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html" class="active" aria-current="page">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <article class="doc">
+<h1 id="jynuu-documentation">Jynuu documentation</h1>
+<p><img src="images/window.png" alt="The Jynuu window"></p>
+<p>Jynuu is a local-first desktop agent that runs one model at a time from a
+catalogue — Qwen4 35B A3B — and works inside one folder the user chooses. It
+plans, reads and edits files in a sandboxed workspace, builds <code>.pptx</code>, <code>.docx</code>
+and <code>.xlsx</code> documents, and streams every step it took beside the answer.</p>
+<p>The whole app is in this repository: a Rust workspace, a Leptos UI compiled to
+WebAssembly, a Tauri desktop shell and the agent that drives them. There is no
+second implementation and no Python in the build.</p>
+<h2 id="where-to-read-what">Where to read what</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="architecture.html">ARCHITECTURE.md</a></td>
+<td>What the pieces are, how a request travels through them, where state lives, the HTTP API and the environment variables</td>
+</tr>
+<tr>
+<td><a href="agent.html">AGENT.md</a></td>
+<td>How a turn runs: the tool loop, the planned path, presets, the tool registry, verification, context, loop guard, rollback, durable tasks, workspace memory</td>
+</tr>
+<tr>
+<td><a href="ui.html">UI.md</a></td>
+<td>The Leptos app: components, the window layout and its design tokens, responsive behaviour, assets, building and testing</td>
+</tr>
+<tr>
+<td><a href="protocol.html">PROTOCOL.md</a></td>
+<td>The wire contract: <code>ClientEvent</code>, <code>ServerEvent</code>, plan and step types, the HTTP routes</td>
+</tr>
+<tr>
+<td><a href="development.html">DEVELOPMENT.md</a></td>
+<td>Requirements, quick start, checks, the benchmark binaries, scripts, and the state files a session keeps</td>
+</tr>
+</tbody></table>
+<p>At the repository root:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="overview.html">README.md</a></td>
+<td>The landing page: what Jynuu is, requirements, quick start</td>
+</tr>
+<tr>
+<td><a href="agents.html">AGENTS.md</a></td>
+<td>The map for an agent working in this repository: context budget caps, routing by task, rules that are tested</td>
+</tr>
+<tr>
+<td><a href="benchmarks.html">BENCHMARKS.md</a>, <a href="benchmarks-directory.html">benchmarks/</a></td>
+<td>Measured context and throughput numbers on the reference machine</td>
+</tr>
+<tr>
+<td><a href="security.html">SECURITY.md</a></td>
+<td>How to report a vulnerability</td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/blob/main/progress.md">progress.md</a>, <a href="https://github.com/GGUFloader/jynuu/blob/main/feature_list.json">feature_list.json</a></td>
+<td>What the last session did, and what state each feature is in</td>
+</tr>
+</tbody></table>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li><strong>One binary serves everything.</strong> <code>jynuu-server</code> (crate <code>jynuu-api</code>) is an
+axum server that serves the built UI at <code>/</code> and the API under <code>/api/*</code> and
+<code>/ws</code>. The Tauri window starts the same server on a free port and navigates
+to it, so the browser tab and the desktop window run identical code.</li>
+<li><strong>One model, one runtime.</strong> <code>llama-server</code> from stock llama.cpp runs as a
+managed child process, spoken to over HTTP/SSE. <code>ModelManager</code> holds the one
+lock; a second engine is never started.</li>
+<li><strong>A turn is a model-led tool loop.</strong> One constrained model call chooses one
+tool call or a finish; the tool runs through the same orchestrator as the
+planned path (approvals, sandbox, acceptance probes, backups); the result is
+appended as an observation. The planned path still exists for direct
+questions, deterministic fan-out, rollback and the tests.</li>
+<li><strong>Verification is derived from code, not written by the model.</strong> A step is
+<code>Done</code> when a probe of the environment says so, and the run ends with a
+report computed from its own steps.</li>
+<li><strong>State is split by owner.</strong> Conversations live in SQLite under the data
+directory; a run&#39;s resume point lives in <code>runs/&lt;id&gt;/</code>; a durable task lives in
+<code>tasks/&lt;id&gt;/</code>; what was learned about a folder lives in <code>workspace-memory/</code>.
+The workspace holds only the user&#39;s files, <code>.jynuu-tools.json</code> and
+<code>.jynuu/shell-output/</code>.</li>
+</ul>
+<h2 id="reading-order-by-task">Reading order by task</h2>
+<table>
+<thead>
+<tr>
+<th>If you are about to…</th>
+<th>Read first</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Change how a turn behaves</td>
+<td><a href="agent.html">AGENT.md</a>, <code>crates/jynuu-agent/src/turn.rs</code></td>
+</tr>
+<tr>
+<td>Change the planner, tools or presets</td>
+<td><a href="agent.html">AGENT.md</a>, <code>crates/jynuu-agent/src/planner.rs</code>, <code>crates/jynuu-core/src/presets.rs</code></td>
+</tr>
+<tr>
+<td>Change the window or its styles</td>
+<td><a href="ui.html">UI.md</a>, <code>ui/src/components/app.rs</code>, <code>ui/style.css</code></td>
+</tr>
+<tr>
+<td>Add or change a message on the socket</td>
+<td><a href="protocol.html">PROTOCOL.md</a>, <code>crates/jynuu-protocol/src/lib.rs</code></td>
+</tr>
+<tr>
+<td>Add or change an HTTP route</td>
+<td><a href="architecture.html">ARCHITECTURE.md</a>, <code>crates/jynuu-api/src/routes.rs</code></td>
+</tr>
+<tr>
+<td>Change the model lifecycle or engine flags</td>
+<td><a href="architecture.html">ARCHITECTURE.md</a>, <code>crates/jynuu-llm/src/{manager,llama_server,hardware}.rs</code></td>
+</tr>
+<tr>
+<td>Build, test or benchmark</td>
+<td><a href="development.html">DEVELOPMENT.md</a></td>
+</tr>
+</tbody></table>
+<h2 id="keeping-these-documents-true">Keeping these documents true</h2>
+<p>The caps and budgets described here are the constants in
+<code>crates/jynuu-core/src/config.rs</code>, and <code>AGENTS.md</code> carries the full table with
+the symbol that enforces each one. When a number changes in code, change it in
+<code>AGENTS.md</code> and in the document that explains it in the same commit. A sentence
+that names a file or a function is meant to be checked against the file; if it
+no longer matches, the sentence is the bug.</p>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><span></span><a class="doc-pager-link next" href="overview.html"><span>Next</span><strong>Overview</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
