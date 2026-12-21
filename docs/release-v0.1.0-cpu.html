@@ -145,7 +145,7 @@
     <main class="docs-main" id="main">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">Release 0.1.0 CPU</span></nav>
       <article class="doc">
-<h1 id="jynuu-010-cpu-windows-x64">Jynuu 0.1.0 — CPU (Windows x64)</h1>
+<h1 id="jynuu-010-cpu">Jynuu 0.1.0 — CPU</h1>
         <p class="doc-meta">Jynuu 0.1.0 documentation · Updated 21 December 2026</p>
 <p><img src="https://raw.githubusercontent.com/GGUFloader/jynuu/main/docs/images/window.png" alt="The Jynuu desktop app" loading="lazy" decoding="async"></p>
 <p>Jynuu is a local-first desktop agent built for exactly one model: <strong>Qwen4 35B A3B</strong>.
@@ -154,6 +154,7 @@ workspace, runs commands behind approval, builds <code>.pptx</code>, <code>.docx
 documents, and streams every step it took beside the answer. Nothing leaves
 your machine.</p>
 <h2 id="download">Download</h2>
+<h3 id="windows-x64">Windows x64</h3>
 <table>
 <thead>
 <tr>
@@ -164,39 +165,84 @@ your machine.</p>
 </thead>
 <tbody><tr>
 <td><code>Jynuu-0.1.0-CPU-x64-setup.exe</code></td>
-<td>28,862,341 bytes (27.5 MiB)</td>
-<td><code>f4392f2f151155942165a8af0be323b4ca4560d20169576c09548f5b5204782c</code></td>
+<td>28,872,346 bytes (27.5 MiB)</td>
+<td><code>c43f36916d704d4f2ba5b217b99eeba686d4cd810f99296b07ff64ed95d6828a</code></td>
 </tr>
 </tbody></table>
 <p>Verify the download on Windows:</p>
 <pre><code class="language-powershell">certutil -hashfile Jynuu-0.1.0-CPU-x64-setup.exe SHA256
 </code></pre>
+<h3 id="linux-x64">Linux x64</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Jynuu_0.1.0_amd64.deb</code></td>
+<td>14,555,112 bytes (13.9 MiB)</td>
+<td><code>b3052960c0b73a1467c91a2106ea7e9045dfc2a33e492aa5f5682c4554c0a310</code></td>
+</tr>
+<tr>
+<td><code>Jynuu-0.1.0-1.x86_64.rpm</code></td>
+<td>14,559,677 bytes (13.9 MiB)</td>
+<td><code>82772b9be73d16ba54f422129df6db2204da10208e7072546023c84ab27697de</code></td>
+</tr>
+<tr>
+<td><code>Jynuu_0.1.0_amd64.AppImage</code></td>
+<td>91,879,928 bytes (87.6 MiB)</td>
+<td><code>4020022c436fa194cb84c31abbf6207eabe113bfec77b9c7b1a9ab58ecea570c</code></td>
+</tr>
+</tbody></table>
+<p>Verify a download on Linux:</p>
+<pre><code class="language-bash">sha256sum Jynuu_0.1.0_amd64.deb
+</code></pre>
 <h2 id="what-is-in-this-build">What is in this build</h2>
 <ul>
 <li><strong>CPU and RAM only.</strong> Compiled with <code>--features cpu-only</code>; no GPU or CUDA is
 required.</li>
-<li><strong>Complete CPU runtime bundled.</strong> <code>llama-server.exe</code> and the CPU
+<li><strong>Windows: complete CPU runtime bundled.</strong> <code>llama-server.exe</code> and the CPU
 <code>ggml</code>/<code>llama</code> libraries ship inside the installer under <code>bin-cpu\</code>. No
 separate llama.cpp install is needed.</li>
-<li><strong>Installs as &quot;Jynuu CPU&quot;</strong> (<code>com.jynuu.desktop.cpu</code>), side by side with the
-CUDA build.</li>
+<li><strong>Linux: <code>.deb</code>, <code>.rpm</code> and AppImage packages.</strong> The desktop bundle ships the
+server and the UI; <code>llama-server</code> is fetched into <code>bin/</code> on first run.</li>
+<li><strong>Installs as &quot;Jynuu CPU&quot;</strong> (<code>com.jynuu.desktop.cpu</code>) on Windows, side by
+side with the CUDA build.</li>
 <li><strong>UI included.</strong> The Leptos UI is bundled; no browser or dev server is
 needed.</li>
+<li><strong>Live write progress.</strong> While the model drafts a file, the window shows a
+&quot;Writing <file>&quot; panel with tokens, tokens per second, elapsed time and the
+latest lines arriving, so long CPU writes visibly move instead of looking
+frozen.</li>
 <li><strong>Model not bundled.</strong> On first launch the window downloads Qwen4 35B A3B
-(about 33 GB), or finds a GGUF you place in <code>models\</code> beside the executable.</li>
+(about 33 GB), or finds a GGUF you place in <code>models\</code> (Windows) or <code>models/</code>
+(Linux) beside the executable.</li>
 </ul>
 <h2 id="requirements">Requirements</h2>
 <ul>
-<li>Windows 10/11 x64</li>
+<li>Windows 10/11 x64, or Linux x64 (the desktop libraries listed in the README)</li>
 <li>About 33 GB of free disk space for the model weights</li>
 <li>CPU and RAM only; the model stays memory-mapped and runs without a GPU</li>
 </ul>
 <h2 id="install">Install</h2>
+<p><strong>Windows</strong></p>
 <ol>
 <li>Download <code>Jynuu-0.1.0-CPU-x64-setup.exe</code>.</li>
 <li>Run the setup and launch <strong>Jynuu CPU</strong>.</li>
 <li>On first launch, let the window download the model, or put the two GGUF
 shards in <code>models\</code> beside the executable.</li>
+<li>Pick a workspace folder and start a conversation.</li>
+</ol>
+<p><strong>Linux</strong></p>
+<ol>
+<li>Download the <code>.deb</code>, <code>.rpm</code> or AppImage.</li>
+<li>Install it (<code>sudo apt install ./Jynuu_0.1.0_amd64.deb</code>,
+<code>sudo dnf install ./Jynuu-0.1.0-1.x86_64.rpm</code>, or <code>chmod +x</code> the AppImage
+and run it).</li>
+<li>On first launch, let the window download the model and runtime.</li>
 <li>Pick a workspace folder and start a conversation.</li>
 </ol>
 <h2 id="links">Links</h2>
