@@ -70,7 +70,7 @@
         "downloadUrl": "https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe",
         "installUrl": "https://jynuu.github.io/#download",
         "releaseNotes": "https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu",
-        "screenshot": "https://jynuu.github.io/assets/window.png",
+        "screenshot": "https://jynuu.github.io/assets/jynuu-working.png",
         "image": "https://jynuu.github.io/assets/og.png",
         "license": "https://github.com/GGUFloader/jynuu/blob/main/LICENSE",
         "isAccessibleForFree": true,
@@ -171,6 +171,7 @@
       </a>
       <nav aria-label="Primary">
         <a href="#why">Why</a>
+        <a href="#working">In use</a>
         <a href="#features">Features</a>
         <a href="#download">Download</a>
         <a href="docs/index.html">Docs</a>
@@ -209,6 +210,28 @@
             <img src="assets/window.png" alt="The Jynuu window, showing a chat with a task, live steps and an answer." width="1440" height="940" fetchpriority="high" decoding="async" />
           </picture>
         </figure>
+      </div>
+    </section>
+
+    <section class="showcase" id="working">
+      <div class="wrap">
+        <p class="eyebrow">A coworker at work</p>
+        <h2>Ask for a file. Watch it plan, write and check.</h2>
+        <p class="lead narrow">
+          This is Jynuu 0.1.0 running Qwen4 35B A3B on a CPU-only desktop, mid-task. The plan step sits at the top, the Write file call is under it, and the open <strong>Writing release-notes.md</strong> panel shows tokens, tokens per second, elapsed time and the draft text arriving before the file is saved.
+        </p>
+        <figure class="shot showcase-shot">
+          <picture>
+            <source srcset="assets/jynuu-working.webp" type="image/webp" />
+            <img src="assets/jynuu-working.png" alt="Jynuu working on a task: a plan step, a Write file call, and a live Writing release-notes.md panel showing 65 tokens at 12.8 tok/s with the draft text arriving" width="1440" height="940" loading="lazy" decoding="async" />
+          </picture>
+          <figcaption>Jynuu 0.1.0 mid-task on the CPU build: 65 tokens written at 12.8 tok/s, with the draft text visible while the file is still being written.</figcaption>
+        </figure>
+        <p class="more">
+          Go deeper: <a href="docs/agent.html">How the agent works</a> ·
+          <a href="docs/architecture.html">Architecture</a> ·
+          <a href="blog/inside-jynuu-27.5mb-agent.html">Full deep dive</a>
+        </p>
       </div>
     </section>
 
