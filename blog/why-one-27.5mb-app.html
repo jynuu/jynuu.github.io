@@ -40,7 +40,7 @@
       "mainEntityOfPage": "https://jynuu.github.io/blog/why-one-27.5mb-app.html",
       "datePublished": "2026-12-21",
       "dateModified": "2026-12-21",
-      "wordCount": 398,
+      "wordCount": 411,
       "articleSection": "local-ai",
       "inLanguage": "en",
       "author": {
@@ -126,9 +126,10 @@
 <li><strong>Runs the model</strong> — starts and manages <code>llama-server</code> from stock llama.cpp, one model at a time.</li>
 <li><strong>Does the work</strong> — reads and edits files inside one folder you choose, runs shell commands behind approval, and writes real <code>.docx</code>, <code>.xlsx</code> and <code>.pptx</code> files.</li>
 <li><strong>Stays small</strong> — the Windows installer is <strong>27.5 MB</strong>, runtime included. The Linux <code>.deb</code> and <code>.rpm</code> are 14.5 MB.</li>
+<li><strong>Stays local</strong> — the model, the files and the conversation are all on your machine; once the model is downloaded it works with no internet connection.</li>
 </ul>
 <h2 id="what-is-inside-the-275-mb">What is inside the 27.5 MB</h2>
-<p>Everything is Rust: the axum server, the Leptos interface compiled to WebAssembly, the Tauri desktop shell, the agent and the document writers. There is no Python, no Node, no Electron and no second runtime to install. The CPU <code>llama-server</code> runtime ships inside the installer.</p>
+<p>Everything is Rust: the axum server, the Leptos interface compiled to WebAssembly, the Tauri desktop shell, the agent and the document writers. The CPU <code>llama-server</code> runtime ships inside the installer.</p>
 <p>The only large download is the model itself — Qwen4 35B A3B, about 33 GB — because that is simply what a 35B model weighs. Jynuu downloads it on first launch, or uses a GGUF you already have in the <code>models/</code> folder beside the executable.</p>
 <h2 id="what-it-does-in-a-folder">What it does in a folder</h2>
 <p>You point Jynuu at one folder. Every path is checked against it. Reads and edits run; shell commands and deletions ask first, and you see the diff. Each step and thought streams beside the answer, and a job is only done when a probe of the workspace agrees.</p>

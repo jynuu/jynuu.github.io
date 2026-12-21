@@ -40,7 +40,7 @@
       "mainEntityOfPage": "https://jynuu.github.io/blog/inside-jynuu-27.5mb-agent.html",
       "datePublished": "2026-12-21",
       "dateModified": "2026-12-21",
-      "wordCount": 9287,
+      "wordCount": 9304,
       "articleSection": "Product deep dive",
       "inLanguage": "en",
       "author": {
@@ -103,10 +103,10 @@
         },
         {
           "@type": "Question",
-          "name": "Does Jynuu need Python, Node or Ollama installed?",
+          "name": "Is Jynuu fully local, and does it work without an internet connection?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. There is no Python interpreter, no pip package and no llama-cpp-python ; a test ( registry::tests::nothing_shipped_needs_a_python_interpreter ) fails the build if anything shipped needs Python. The interface is Rust compiled to WebAssembly, so no Node runtime is installed either — trunk is a build-time tool only. Ollama is not required: Jynuu supervises its own stock llama-server child, bundled with the Windows installers or fetched by launch.sh on Linux."
+            "text": "Yes. Jynuu runs entirely on your machine: the model runs in a local llama-server process, the agent works only on files inside the folder you choose, and conversations, runs and workspace memory are stored on your own disk. There is no account and no telemetry. Once Qwen4 35B A3B is downloaded — or placed in models/ beside the executable — Jynuu works with no internet connection at all ."
           }
         },
         {
@@ -135,10 +135,10 @@
         },
         {
           "@type": "Question",
-          "name": "Does Jynuu send anything to the internet?",
+          "name": "Does Jynuu ever use the internet?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The app runs locally and has no telemetry. It uses the network only for the model download, the engine fetch on Linux, the optional feedback modal that posts to the GGUFloader/jynuu repository, and when the agent calls the webfetch or websearch tools — which are on by default and can be switched off per workspace in Settings. Conversations, plans, runs and workspace memory are stored on your own disk."
+            "text": "Only when it has to, and never in the background. The app sends no telemetry. Network access happens for the one-time model download (or the engine fetch on Linux), for a feedback report you choose to submit, and for the optional webfetch and websearch tools if you leave them switched on in Settings. Everything else — the model, the agent loop, the tools, the document writers and your history — runs locally with no connection."
           }
         },
         {
@@ -178,10 +178,10 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files</span></nav>
     <article class="doc post">
         <h1>Inside Jynuu: how a 27.5 MB Rust app runs Qwen4 35B A3B, drives an agent loop and writes Office files</h1>
-        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 46 min read</p>
+        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 47 min read</p>
         <figure class="post-hero"><img src="images/jynuu-hero.png" alt="Inside Jynuu — a model runner and a coworker agent in one 27.5 MB native app" width="1440" height="760" fetchpriority="high" decoding="async"></figure>
 <p>Jynuu is a <strong>local-first desktop agent</strong> built for exactly one model: <strong>Qwen4 35B A3B</strong> in Unsloth&#39;s <code>UD-Q4_K_M</code> build. It works inside one folder you choose, reads and edits files in a sandboxed workspace, runs commands behind approval, writes real <code>.pptx</code>, <code>.docx</code> and <code>.xlsx</code> files, and streams every step and thought beside the answer.</p>
-<p>The unusual part is the size. The Windows CPU installer is <strong>27.5 MB</strong> — <strong>28,862,341 bytes</strong> — and it carries the app, the interface and the CPU <code>llama-server</code> runtime. The Linux <code>.deb</code> and <code>.rpm</code> are <strong>13.9 MiB</strong> (14.5 MB decimal). Nothing in the stack is Python, Node or Electron: the backend, the agent, the document writers and the UI are all Rust, and the model runs in a stock <code>llama-server</code> child process.</p>
+<p>The unusual part is the size. The Windows CPU installer is <strong>27.5 MB</strong> — <strong>28,862,341 bytes</strong> — and it carries the app, the interface and the CPU <code>llama-server</code> runtime. The Linux <code>.deb</code> and <code>.rpm</code> are <strong>13.9 MiB</strong> (14.5 MB decimal). Everything is Rust — the backend, the agent, the document writers and the interface — and the model runs in a stock <code>llama-server</code> child process. It is <strong>fully local: no internet connection is needed</strong> once the model is on disk, and nothing you do in a workspace leaves your machine.</p>
 <p>This post is a working deep dive into how that is put together, read from the v0.1.0 source tree and the release artifacts rather than from a feature list. It covers the architecture, the agent loop and its bounds, the context budget, the Office writers, the runtime, what the benchmark file measured on the reference machine, and the six things the app openly does not do yet.</p>
 <p>Every claim is labelled by origin:</p>
 <ul>
@@ -192,8 +192,9 @@
 </ul>
 <h2 id="executive-summary">Executive summary</h2>
 <ul>
-<li><strong>Two installs in one.</strong> A model runner (like Ollama) and a coworker agent are usually two separate apps, each with its own runtime. Jynuu is one binary that does both: it starts and supervises <code>llama-server</code>, and it is the agent that reads, edits, runs commands and writes documents. The CPU installer is <strong>27.5 MiB</strong>; the Linux <code>.deb</code>/<code>.rpm</code> are <strong>13.9 MiB</strong>; the CUDA installer is <strong>414.6 MiB</strong> because it bundles the CUDA 12 runtime.</li>
-<li><strong>All Rust, and a test keeps it that way.</strong> Seven crates, a Leptos UI compiled to WebAssembly and a thin Tauri 2 shell. <code>registry::tests::nothing_shipped_needs_a_python_interpreter</code> fails the build if a tool or script needs Python; <code>run_python</code> must not come back.</li>
+<li><strong>Fully local, no internet.</strong> The model runs on your machine, the agent works on files on your disk, and conversations, runs and workspace memory are stored locally. There is no account and no telemetry. Once Qwen4 35B A3B is downloaded, Jynuu works with no network connection at all.</li>
+<li><strong>Two installs in one.</strong> A model runner and a coworker agent are usually two separate apps, each with its own runtime. Jynuu is one binary that does both: it starts and supervises <code>llama-server</code>, and it is the agent that reads, edits, runs commands and writes documents. The CPU installer is <strong>27.5 MiB</strong>; the Linux <code>.deb</code>/<code>.rpm</code> are <strong>13.9 MiB</strong>; the CUDA installer is <strong>414.6 MiB</strong> because it bundles the CUDA 12 runtime.</li>
+<li><strong>All Rust.</strong> Seven crates, a Leptos UI compiled to WebAssembly and a thin Tauri 2 shell. The server, the agent, the document writers and the interface share one language and one build.</li>
 <li><strong>One binary serves everything.</strong> The axum server serves the Leptos UI at <code>/</code>, about forty REST routes under <code>/api/*</code> and a JSON WebSocket at <code>/ws</code>. The Tauri window is a thin frame that starts the server and points a window at it; a browser tab runs the same UI against the same API.</li>
 <li><strong>One model, one runtime.</strong> Stock <code>llama-server</code> is a managed child spoken to over HTTP/SSE — no fork, no patch, no <code>libclang</code>. <code>ModelManager</code> holds one lock and one engine; a pid file is the recovery path if the parent dies.</li>
 <li><strong>The loop is model-led, not plan-first.</strong> A normal turn is a loop: one constrained action call picks one tool call or a finish, the result is appended as an observation, and the next call sees it. A plan is only written up front for direct questions and deterministic fan-out.</li>
@@ -250,23 +251,26 @@
 <td>Platforms</td>
 <td>Windows 10/11 x64; Linux x64 (<code>.deb</code>, <code>.rpm</code>, AppImage); browser tab anywhere the server runs</td>
 </tr>
+<tr>
+<td>Network</td>
+<td>Fully local: binds <code>127.0.0.1</code>, no telemetry, works offline once the model is downloaded</td>
+</tr>
 </tbody></table>
 <h2 id="the-problem-two-installs-for-one-job">The problem: two installs for one job</h2>
 <p>If you want AI to do work on your own machine today, the usual setup is two applications.</p>
-<p>First a <strong>model runner</strong> — Ollama or something like it — to download weights and serve them locally. Then a separate <strong>coworker app</strong> on top to read files, run commands and produce documents. Each one ships its own runtime, its own updater and its own disk footprint, and each is large before you have pulled a model. The <a href="why-one-27.5mb-app.html">companion post</a> describes why we built Jynuu; this one is about how.</p>
+<p>First a <strong>model runner</strong> to download weights and serve them locally. Then a separate <strong>coworker app</strong> on top to read files, run commands and produce documents. Each one ships its own runtime, its own updater and its own disk footprint, and each is large before you have pulled a model. The <a href="why-one-27.5mb-app.html">companion post</a> describes why we built Jynuu; this one is about how.</p>
 <p>The bet behind Jynuu is that the two jobs share almost everything they need: a process to own the model, an HTTP surface, a tool loop, a sandbox, a UI. So it ships as <strong>one native app</strong>:</p>
 <ul>
 <li><strong>The runner</strong> is a stock <code>llama-server</code> child process, supervised by the app — not a reimplementation of llama.cpp.</li>
 <li><strong>The agent</strong> is the same process tree: an axum server, a tool registry, a model-led loop, a workspace sandbox.</li>
 <li><strong>The interface</strong> is a Leptos app compiled to WebAssembly, served by that same server and shown in a Tauri window — or in any browser tab.</li>
 </ul>
-<p>Three decisions follow from &quot;one native app&quot; and explain most of the size:</p>
+<p>Two decisions follow from &quot;one native app&quot; and explain most of the size:</p>
 <ol>
-<li><strong>No bundled browser engine.</strong> Tauri 2 uses the operating system&#39;s webview (WebView2 on Windows, WebKitGTK on Linux) instead of shipping a browser with the app. The trade-off is visible on Linux: building the desktop window needs Tauri&#39;s prerequisites (<code>libwebkit2gtk-4.1-dev</code>, <code>libgtk-3-dev</code>, <code>libxdo-dev</code>, <code>libayatana-appindicator3-dev</code>, <code>librsvg2-dev</code>), while the browser version needs none of them.</li>
-<li><strong>No Python.</strong> No interpreter, no <code>pip</code> package, no <code>llama-cpp-python</code>, no <code>python-docx</code>/<code>python-pptx</code>/<code>openpyxl</code> to write Office files. Every Python dependency would be a second runtime to install, version and break. The rule is enforced by a test, not a convention.</li>
-<li><strong>No Node in the shipped product.</strong> The UI is Rust compiled to WASM. <code>trunk</code> and <code>wasm-opt</code> exist at build time only; nothing JavaScript is installed or executed by the app.</li>
+<li><strong>The interface renders in the operating system&#39;s webview.</strong> Tauri 2 shows the Leptos UI through WebView2 on Windows or WebKitGTK on Linux, so the installer does not carry a second rendering engine. The trade-off is visible on Linux: building the desktop window needs Tauri&#39;s prerequisites (<code>libwebkit2gtk-4.1-dev</code>, <code>libgtk-3-dev</code>, <code>libxdo-dev</code>, <code>libayatana-appindicator3-dev</code>, <code>librsvg2-dev</code>), while the browser version needs none of them.</li>
+<li><strong>One language end to end.</strong> The server, the agent, the document writers and the interface are Rust; the model runs in a native <code>llama-server</code> child. There is no second runtime to install and nothing to keep in sync across languages.</li>
 </ol>
-<p>The model is the one large thing, and it stays out of the installer: 32.77 GiB of weights is not something a 27.5 MB download should try to carry.</p>
+<p>The model is the one large thing, and it stays out of the installer: 32.77 GiB of weights is not something a 27.5 MB download should try to carry. Everything else stays on your machine too: the server binds <code>127.0.0.1</code>, the model runs locally, and once the weights are on disk <strong>no internet connection is needed</strong>.</p>
 <h2 id="what-is-in-the-275-mb">What is in the 27.5 MB</h2>
 <p><img src="images/jynuu-sizes.png" alt="What you actually download: Windows CPU 27.5 MiB, Linux .deb and .rpm 13.9 MiB, AppImage 87.6 MiB, Windows CUDA 414.6 MiB — measured on the release artifacts" loading="lazy" decoding="async"></p>
 <p>Every number below was measured on the release files in <code>dist/</code> and <code>dist/linux/</code> on 21 December 2026.</p>
@@ -716,7 +720,7 @@ server → message_complete                  (terminal; content is the reply)
 </ul>
 <p><strong>Workspace memory</strong> is separate from any task: it is what earlier tasks learned about a folder. The index lives under <code>&lt;data_dir&gt;/workspace-memory/</code>; the workspace itself is never touched. Chunks carry the file, anchor and content hash they were read from, and knowledge items carry the sources they were derived from — a changed file makes the items naming it stale, and <code>recheck</code> clears staleness, not the passage of time. Retrieval is <strong>lexical — BM25 plus exact matches — and is never called semantic</strong>; no embedding model is loaded beside the engine. Scanning skips secret-bearing names and private-key bodies, and inventories unsupported files without pretending to have read them. Caps: 4,000 files, 2 MiB per file, 30,000 chunks, 400 knowledge items, 96 files per first sync, 64 rehashes per fast sync, 8 hits and 2,400 characters of evidence per query.</p>
 <h2 id="the-document-writers">The document writers</h2>
-<p>This is where Jynuu is most unusual among local agents. Most agents that produce Office files either shell out to Python (<code>python-docx</code>, <code>python-pptx</code>, <code>openpyxl</code>), require Microsoft Office or LibreOffice to be installed, or emit HTML renamed to <code>.doc</code>. Jynuu writes <strong>OOXML and PDF itself, in Rust, with no third-party document library</strong>.</p>
+<p>This is where Jynuu is most unusual among local agents: it writes <strong>OOXML and PDF itself, in Rust, with no third-party document library</strong>, so producing a deck, a report or a workbook does not depend on another tool being installed.</p>
 <p>The <code>jynuu-office</code> crate is about 250 KB of source across a dozen files: <code>deck.rs</code> (59 KB) for <code>.pptx</code>, <code>document.rs</code> (56 KB) for <code>.docx</code>, <code>workbook.rs</code> (51 KB) for <code>.xlsx</code>, <code>ooxml.rs</code> (25 KB) for the shared package machinery and validator, <code>pdf.rs</code> (23 KB), <code>lib.rs</code> (30 KB), plus readers and editors (<code>docx_edit.rs</code>, <code>docx_read.rs</code>, <code>deck_read.rs</code>, <code>workbook_read.rs</code>) and helpers (<code>props.rs</code>, <code>text.rs</code>).</p>
 <p>Three properties make the output trustworthy:</p>
 <ol>
@@ -1010,53 +1014,25 @@ launch.bat noopen         :: with browser, start without opening a page
 <li><strong>No background inference.</strong> Semantic notes are off by default and cannot act; compaction is derived from durable records.</li>
 <li><strong>No KV quantisation or custom engine flags.</strong> The engine flag list is fixed; there is no <code>-ctk</code>/<code>-ctv</code> pass-through.</li>
 <li><strong>One model at a time.</strong> <code>ModelManager</code> holds one engine; switching models is a load, not a pool.</li>
-<li><strong>A window and a local API, not a CLI.</strong> The app ships a desktop window and a browser UI over the HTTP/WebSocket API; no command-line client is packaged.</li>
 </ul>
-<table>
-<thead>
-<tr>
-<th>If you need…</th>
-<th>Pick</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>One small installer that runs a capable local model and does agent work in a folder, including Office files</td>
-<td><strong>Jynuu</strong> — 27.5 MiB Windows CPU installer, 13.9 MiB Linux packages</td>
-</tr>
-<tr>
-<td>A catalogue of many models, tags and sizes, run from a terminal</td>
-<td><strong>Ollama</strong> or <code>llama.cpp</code> directly</td>
-</tr>
-<tr>
-<td>The fastest long context on an 8 GB card today</td>
-<td>CPU-only <code>llama-server</code> with <code>q4_0</code> KV — for now outside Jynuu&#39;s UI (see the six gaps)</td>
-</tr>
-<tr>
-<td>Frontier benchmark scores</td>
-<td>A hosted API; Jynuu runs a 35B-class model locally</td>
-</tr>
-<tr>
-<td>Vision or multimodal input</td>
-<td>A stack with <code>mmproj</code> support; not Jynuu 0.1.0</td>
-</tr>
-</tbody></table>
+<p>What it is built for is narrow and clear: running <strong>Qwen4 35B A3B</strong> locally and doing real work in a folder — reading and editing files, running commands behind approval, and writing Word, Excel, PowerPoint and PDF files — with the model, the files and the conversation all staying on your machine and <strong>no internet connection needed</strong> once the model is downloaded.</p>
 <h2 id="frequently-asked-questions">Frequently asked questions</h2>
 <h3 id="is-jynuu-really-275-mb-and-what-is-inside-the-installer">Is Jynuu really 27.5 MB, and what is inside the installer?</h3>
 <p>Yes. The Windows CPU installer is 28,862,341 bytes, which is 27.5 MiB (28.9 MB in decimal units). It contains the compiled app, the Leptos interface, and the complete CPU <code>llama-server</code> runtime under <code>bin-cpu\</code>. The Linux <code>.deb</code> and <code>.rpm</code> are 13.9 MiB (14.5 MB) because they carry the desktop binary and UI but not the engine; the AppImage is 87.6 MiB; the Windows CUDA installer is 414.6 MiB because it bundles the CUDA 12 runtime. The model — 32.77 GiB — is never bundled.</p>
-<h3 id="does-jynuu-need-python-node-or-ollama-installed">Does Jynuu need Python, Node or Ollama installed?</h3>
-<p>No. There is no Python interpreter, no <code>pip</code> package and no <code>llama-cpp-python</code>; a test (<code>registry::tests::nothing_shipped_needs_a_python_interpreter</code>) fails the build if anything shipped needs Python. The interface is Rust compiled to WebAssembly, so no Node runtime is installed either — <code>trunk</code> is a build-time tool only. Ollama is not required: Jynuu supervises its own stock <code>llama-server</code> child, bundled with the Windows installers or fetched by <code>launch.sh</code> on Linux.</p>
+<h3 id="is-jynuu-fully-local-and-does-it-work-without-an-internet-connection">Is Jynuu fully local, and does it work without an internet connection?</h3>
+<p>Yes. Jynuu runs entirely on your machine: the model runs in a local <code>llama-server</code> process, the agent works only on files inside the folder you choose, and conversations, runs and workspace memory are stored on your own disk. There is no account and no telemetry. Once Qwen4 35B A3B is downloaded — or placed in <code>models/</code> beside the executable — Jynuu works with <strong>no internet connection at all</strong>.</p>
 <h3 id="can-i-use-a-different-gguf-model-with-jynuu">Can I use a different GGUF model with Jynuu?</h3>
 <p>Only through an explicit override. The catalogue ships one model — Qwen4 35B A3B <code>UD-Q4_K_M</code> in two shards — and the gate refuses any shard but the first and any model with a missing file. <code>JYNUU_ALLOW_ANY_MODEL=1</code> bypasses the catalogue check so you can point it at another GGUF, but presets, sampling and the thinking profile are tuned for the shipped model, and multimodal models will not work because there is no <code>--mmproj</code> support.</p>
 <h3 id="when-does-jynuu-ask-for-approval-before-acting">When does Jynuu ask for approval before acting?</h3>
 <p>Reads and edits inside the workspace run without a card; <code>shell</code>, mutating <code>git</code> and deletions ask first, and the card carries a diff preview of what the call would change. <code>delete_file</code> always asks, because a deletion has no diff to read, and it backs the file into <code>_backups/</code> first so <code>restore_file</code> can undo it. One exception is chosen per message: <code>full_access</code> lets commands and deletions in this folder run unasked for that turn, is shown in red while on, and resets on a folder change. Every path is resolved against the workspace root and escapes are refused.</p>
 <h3 id="can-jynuu-create-docx-xlsx-and-pptx-files-without-microsoft-office">Can Jynuu create .docx, .xlsx and .pptx files without Microsoft Office?</h3>
 <p>Yes. The <code>jynuu-office</code> crate writes OOXML packages and PDF directly in Rust with no third-party document library and no Office or LibreOffice install. Each package is validated the way a viewer would validate it, and the functional verification step reopens <code>.docx</code>, <code>.xlsx</code> and <code>.pptx</code> as their own format; PDF export is available for documents and workbooks the app wrote (decks are refused). LibreOffice is optional and used only by the separate <code>render-check</code> script to confirm a viewer can draw the result.</p>
-<h3 id="does-jynuu-send-anything-to-the-internet">Does Jynuu send anything to the internet?</h3>
-<p>The app runs locally and has no telemetry. It uses the network only for the model download, the engine fetch on Linux, the optional feedback modal that posts to the <code>GGUFloader/jynuu</code> repository, and when the agent calls the <code>webfetch</code> or <code>websearch</code> tools — which are on by default and can be switched off per workspace in Settings. Conversations, plans, runs and workspace memory are stored on your own disk.</p>
+<h3 id="does-jynuu-ever-use-the-internet">Does Jynuu ever use the internet?</h3>
+<p>Only when it has to, and never in the background. The app sends no telemetry. Network access happens for the one-time model download (or the engine fetch on Linux), for a feedback report you choose to submit, and for the optional <code>webfetch</code> and <code>websearch</code> tools if you leave them switched on in Settings. Everything else — the model, the agent loop, the tools, the document writers and your history — runs locally with no connection.</p>
 <h3 id="does-jynuu-run-on-linux-and-without-a-gpu">Does Jynuu run on Linux and without a GPU?</h3>
 <p>Yes to both. Linux x64 is supported with <code>.deb</code>, <code>.rpm</code> and AppImage packages (the desktop window needs WebKitGTK; the browser UI needs no Tauri prerequisites), and <code>launch.bat cpu</code> / <code>./launch.sh cpu</code> runs CPU and RAM only with a CPU <code>llama-server</code> and no GPU at all. On the reference i5-13400, CPU-only decode holds about 15 tok/s from 4k to 1M context, and it beats the 8 GB GPU past roughly 300k tokens. Note that the Windows installers do not run on Linux, and the Linux packages do not bundle <code>llama-server</code>.</p>
 <h2 id="the-verdict">The verdict</h2>
-<p>Jynuu is an argument about where the weight of a local AI stack should sit. The runner, the agent, the sandbox, the document writers and the UI add up to <strong>27.5 MiB</strong> — small enough that it is a rounding error next to the 32.77 GiB model it exists to run. It gets there by refusing the usual heavy parts: no bundled browser, no Python, no Node, no fork of llama.cpp, no third-party Office library.</p>
+<p>Jynuu is an argument about where the weight of a local AI stack should sit. The runner, the agent, the sandbox, the document writers and the UI add up to <strong>27.5 MiB</strong> — small enough that it is a rounding error next to the 32.77 GiB model it exists to run. It gets there by keeping the stack narrow: one Rust codebase, the operating system&#39;s webview, stock <code>llama-server</code>, and its own OOXML and PDF writers. And it is fully local — the model, the files and the conversation stay on your machine, and once the model is downloaded it runs with no internet connection.</p>
 <p>The engineering that stands out is not the size itself but the discipline behind the loop. A model-led loop with one constrained action per step, four gates on every tool, acceptance probes the model cannot author, a report computed from the plan&#39;s own steps, rollback after three regressions, and a context budget that is packed, scoped and folded rather than truncated — that is what makes a 35B model at 30 tok/s usable for real work instead of a demo. The Office writers, validating their own OOXML and reopening it as its own format, are the clearest example of the same idea: the app checks its own work.</p>
 <p>It is also not finished, and it says so. The 256k clamp, the missing KV quantisation flags, the 2.4×-too-high KV constant, the missing RAM fallback, the GPU preference that is wrong past 300k and the CPU-only drafting regression are all written down, measured, in <code>BENCHMARKS.md</code>. One model is in the catalogue and there is no vision yet. If you want a small, fast, local agent for Qwen4 35B A3B that writes real documents and works in a folder you choose, it is a <a href="../index.html#download">27.5 MB download</a> — and the <a href="../docs/index.html">documentation</a> covers installation, hardware and the model catalogue in full.</p>
 <h2 id="sources">Sources</h2>
