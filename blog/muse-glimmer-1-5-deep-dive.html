@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter — Jynuu blog</title>
+  <meta name="description" content="Muse Glimmer 1.5 is Meta's 29.6B dense multimodal model with 1M+ context, INT4/NVFP4 quantisation-aware weights and a DFlash-2 drafter. Architecture, KV math, benchmarks and local speeds, read honestly." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="../assets/jynuu-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter — Jynuu blog" />
+  <meta property="og:description" content="Muse Glimmer 1.5 is Meta's 29.6B dense multimodal model with 1M+ context, INT4/NVFP4 quantisation-aware weights and a DFlash-2 drafter. Architecture, KV math, benchmarks and local speeds, read honestly." />
+  <meta property="og:url" content="https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html" />
+  <meta property="og:image" content="https://jynuu.github.io/blog/images/muse-glimmer-1-5-hero.png" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="760" />
+  <meta property="og:image:alt" content="Muse Glimmer 1.5 — architecture, KV math, benchmarks and local speeds" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter — Jynuu blog" />
+  <meta name="twitter:description" content="Muse Glimmer 1.5 is Meta's 29.6B dense multimodal model with 1M+ context, INT4/NVFP4 quantisation-aware weights and a DFlash-2 drafter. Architecture, KV math, benchmarks and local speeds, read honestly." />
+  <meta name="twitter:image" content="https://jynuu.github.io/blog/images/muse-glimmer-1-5-hero.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../docs/docs.css" />
+  <link rel="stylesheet" href="blog.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html#post",
+      "headline": "Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter",
+      "description": "Muse Glimmer 1.5 is Meta's 29.6B dense multimodal model with 1M+ context, INT4/NVFP4 quantisation-aware weights and a DFlash-2 drafter. Architecture, KV math, benchmarks and local speeds, read honestly.",
+      "url": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html",
+      "mainEntityOfPage": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html",
+      "datePublished": "2026-12-21",
+      "dateModified": "2026-12-21",
+      "wordCount": 6847,
+      "articleSection": "Model deep dives",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Hussain Nazary"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        }
+      },
+      "image": "https://jynuu.github.io/blog/images/muse-glimmer-1-5-hero.png",
+      "keywords": "muse-glimmer, meta, local-ai, dense, long-context, benchmarks, llama.cpp",
+      "isPartOf": {
+        "@type": "Blog",
+        "@id": "https://jynuu.github.io/blog/index.html#blog",
+        "name": "Jynuu blog",
+        "url": "https://jynuu.github.io/blog/index.html"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Jynuu",
+          "item": "https://jynuu.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://jynuu.github.io/blog/index.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter",
+          "item": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://jynuu.github.io/blog/muse-glimmer-1-5-deep-dive.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Muse Glimmer 1.5 dense or a mixture of experts?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It is dense. The language model has 29.6B parameters (including a ~1.8B ViT-G/14 vision encoder), and every token is computed through all of it. There are no routed experts — unlike Qwen4-35B-A3B, which stores 35B parameters in the backbone but activates only about 3B per token. That is why Glimmer's per-token speed is bound by memory bandwidth (14.8 GB of 4-bit weights per token) and why Meta ships a 2.8B draft model to make it fast."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How much VRAM does Muse Glimmer 1.5 need for a 1M-token context?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Meta's figures are 22.1 GiB (INT4) or 21.8 GiB (NVFP4) for the weights plus a 1M-token 4-bit KV cache, before 2.5–3.5 GiB of runtime buffers. That puts a full 1M context on a 32 GB card; a 24 GB card officially supports 512K, or 1M if you offload the vision encoder to the CPU. For text-only use, the 4-bit GGUF is about 15.7–17.4 GB, and the KV cache is 13.3 KiB per token for the 13 global layers plus a fixed ~78 MiB for the 39 sliding-window layers."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is new in 1.5 compared with 1.0?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The architecture is unchanged — 52 layers, 32 query / 2 KV heads, 29.6B dense — but the context grew 8× from 128K to 1M+, video input was added, and post-training lifted agentic coding dramatically: DeepSWE v1.1 from 4.4 to 74.1, Terminal-Bench 4.1 from 0.5 to 34.9, AutomationBench from 6.8 to 65.0, OSWorld from 1.9 to 32.1. Meta also released INT4 and NVFP4 quantisation-aware-distilled checkpoints, a DFlash-2 drafter and the muse-inference engine alongside the weights."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Muse Glimmer 1.5 run on Windows?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not with Meta's own engine: muse-inference supports macOS 26.2+ on Apple silicon and x86-64 Linux with NVIDIA (CUDA 13.2) or AMD (ROCm 10.0) GPUs, and has no Windows build. On Windows you can run the GGUF releases through llama.cpp once the vision/video and hybrid SWA KV pull requests are merged, or through Unsloth Desktop, which runs on Windows, macOS and Linux."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Should I use INT4 or NVFP4?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "NVFP4 has the slightly smaller reported quality loss (1.3% vs 2.0% average accuracy across Meta's 16 benchmarks) and is the native format on NVIDIA Blackwell cards such as the RTX 50 series. INT4 runs on much more hardware: Apple M5+ Neural Accelerators, pre-Blackwell NVIDIA GPUs, AMD and Intel GPUs, and CPUs. Both are about the same size in memory, and both can be served in W4A16 mode on runtimes without native low-precision activation support."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need the DFlash-2 drafter to get the published speeds?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "For Meta's 271.8 tok/s on an RTX 5090, yes. A dense 30B with 14.8 GB of 4-bit weights has a bandwidth ceiling of roughly 121 tok/s on a 1,792 GB/s card; the drafter gets past it by proposing 15 tokens and verifying 16 in one pass. In GGUF the drafter is a separate 1.88 GB file (INT4 or NVFP4) loaded with --spec-type draft-dflash --spec-draft-n-max 15 , and it works with any Glimmer 1.5 quant."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Muse Glimmer 1.5 really open source?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The weights, the INT4 and NVFP4 QAD checkpoints, the DFlash-2 drafter heads and the perception encoder are all released under Apache 2.0, which permits commercial use. Meta does not serve the model through its own API; it is a self-hosted open-weights release, and the model card includes a usage policy and safety evaluations (98.3% jailbreak refusal on Meta's internal cyber benchmark, 98.0% on SecureBio's BioTIER refusal benchmark)."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="docs-page blog-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a href="../docs/index.html">Docs</a>
+        <a class="active" aria-current="page" href="index.html">Blog</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="post-wrap" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter</span></nav>
+    <article class="doc post">
+        <h1>Muse Glimmer 1.5 deep dive: a 30B dense model with 1M context, 4-bit weights and a 2.8B drafter</h1>
+        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 34 min read</p>
+        <figure class="post-hero"><img src="images/muse-glimmer-1-5-hero.png" alt="Muse Glimmer 1.5 — architecture, KV math, benchmarks and local speeds" width="1440" height="760" fetchpriority="high" decoding="async"></figure>
+<p>On <strong>18 December 2026</strong>, Meta Superintelligence Labs released <strong>Muse Glimmer 1.5</strong> under <strong>Apache 2.0</strong>: a <strong>29.6B dense</strong> multimodal model with a <strong>1M+ token context</strong>, shipped in BF16, INT4 and NVFP4, with a <strong>2.8B draft model</strong> and a new local inference engine. It is the same architecture as Muse Glimmer 1.0 from August, retrained and re-tuned, and the jump on agentic coding benchmarks is not small: <strong>DeepSWE v1.1 goes from 4.4 to 74.1</strong> and <strong>Terminal-Bench 4.1 from 0.5 to 34.9</strong>.</p>
+<p>That makes it the natural rival to <a href="qwen4-35b-a3b-deep-dive.html">Qwen4-35B-A3B</a>, the other model that made a 1M context runnable on a single consumer card. They get there in opposite ways. Qwen4 is a <strong>sparse mixture-of-experts</strong> with 3B active parameters and a 20B lookup table; Muse Glimmer 1.5 is a <strong>dense 30B transformer</strong> that reads its whole 4-bit body on every token and leans on <strong>quantisation-aware distillation and speculative decoding</strong> to stay fast. This post works through what that choice costs, what it buys, and where the published numbers hold up.</p>
+<p>As in the Qwen4 deep dive, every figure is labelled by origin:</p>
+<ul>
+<li><strong>Meta</strong> — the model card, the getting-started guide and the release figures as reported on 19 December 2026.</li>
+<li><strong>Unsloth</strong> — their quantisation tables, KLD measurements and INT4 QAT analysis.</li>
+<li><strong>Artificial Analysis (AA)</strong> — independent evaluations, read live on 21 December 2026.</li>
+<li><strong>Our arithmetic</strong> — clearly marked, derived from the published geometry or specs.</li>
+</ul>
+<h2 id="executive-summary">Executive summary</h2>
+<ul>
+<li><strong>Same shape as 1.0, new brain.</strong> 29.6B dense parameters (including a ~1.8B ViT-G/14 vision encoder), 52 layers in a <code>[Local, Local, Local, Global]</code> pattern, 32 query heads and <strong>2 KV heads</strong> (GQA 16:1), hidden size 6,656, vocabulary 202,048. Nothing in the architecture changed between 1.0 and 1.5; the gains come from post-training and from <strong>8× the context (128K → 1M+)</strong> plus video input.</li>
+<li><strong>Only 13 of 52 layers hold a growing KV cache.</strong> The other 39 use a <strong>2,048-token sliding window</strong>. That is why 1M tokens of cache is <strong>3.3 GiB</strong> instead of <strong>52 GiB</strong> at f16.</li>
+<li><strong>4-bit is the product, not an afterthought.</strong> Meta trained INT4 and NVFP4 checkpoints with quantisation-aware distillation; its own measurement is <strong>2.0% average accuracy loss for INT4 and 1.3% for NVFP4</strong> across 16 benchmarks. Unsloth&#39;s general-KLD analysis is more critical: against BF16, Meta&#39;s QAD INT4 checkpoint has mean KLD 0.0668, while Unsloth&#39;s own 4-bit quant built from BF16 scores 0.0311.</li>
+<li><strong>Memory is the headline and the catch.</strong> Meta quotes <strong>22.1 GiB (INT4) / 21.8 GiB (NVFP4)</strong> for weights plus a 1M-token 4-bit KV cache, before <strong>2.5–3.5 GiB</strong> of runtime buffers. So a <strong>24 GB card gets 512K</strong>, not 1M — unless you move the vision encoder to the CPU — and <strong>32 GB gets 1M</strong>.</li>
+<li><strong>Speed depends on the drafter.</strong> With DFlash-2, Meta reports <strong>271.8 tok/s on an RTX 5090</strong> at a 128-token input and <strong>182.7 tok/s at 128K</strong>; an A100 drops from 218.8 to 114.9, an M5 Max from 55.6 to 45.8. By our arithmetic, a dense 14.8 GB body on a 1,792 GB/s card has a ~121 tok/s ceiling without speculative decoding — the drafter is doing more than half the work.</li>
+<li><strong>Benchmarks: strong agentic, weak encyclopaedic.</strong> AA&#39;s live index puts it at <strong>31</strong> (first of six in its size class, median 17) and it wins 15 of Meta&#39;s 17 comparisons; but <strong>AA-Omniscience accuracy is 20.90% with a 66.08% non-hallucination rate</strong> (Qwen4-35B-A3B: 18.93% and 79.56%), and it loses ScreenSpot Pro to the much smaller Inkling 2 Mini.</li>
+<li><strong>It is efficient with tokens.</strong> AA measured <strong>74.5k output tokens per index task</strong> (median 87.7k) against <strong>279k for Qwen4-35B-A3B</strong> — a 3.7× difference that changes the wall-clock comparison on local hardware.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Released</td>
+<td>18 December 2026 (1.0: August 2026)</td>
+</tr>
+<tr>
+<td>Authors / license</td>
+<td>Meta Superintelligence Labs / Apache 2.0</td>
+</tr>
+<tr>
+<td>Parameters</td>
+<td>~29.6B dense, including ~1.8B vision encoder</td>
+</tr>
+<tr>
+<td>Layers</td>
+<td>52: 39 local (sliding window 2,048) + 13 global (layers 3, 7, … 51)</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td>32 query heads / 2 KV heads (GQA 16:1), head dim 128, gated</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>1M+ tokens (1.0: 128K); knowledge cutoff 2026-02-28</td>
+</tr>
+<tr>
+<td>Inputs → outputs</td>
+<td>text, image, video → text (no audio)</td>
+</tr>
+<tr>
+<td>Reasoning effort</td>
+<td><code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code> (default <code>xhigh</code>)</td>
+</tr>
+<tr>
+<td>Sampling</td>
+<td>temperature 1.0, top_p 0.95, top_k 64</td>
+</tr>
+<tr>
+<td>KV cache, f16</td>
+<td>13,312 bytes/token for the 13 global layers, + ~78 MiB fixed for the 39 local layers</td>
+</tr>
+<tr>
+<td>4-bit sizes</td>
+<td>14.8 GB of weights; 17.4 GB GGUF + mmproj, + 1.9 GB drafter; 22.1 GiB with 1M KV (INT4)</td>
+</tr>
+<tr>
+<td>Full precision</td>
+<td>59.6 GB BF16 + 5.5 GB drafter</td>
+</tr>
+</tbody></table>
+<h2 id="what-changed-from-10-to-15">What changed from 1.0 to 1.5</h2>
+<p>Muse Glimmer 1.0 was a capable model with a strange profile: decent on classic coding benchmarks (SWE-Bench Verified 76.0, SWE-Bench Pro 51.2) but near-zero on the newer agent harnesses — <strong>4.4 on DeepSWE v1.1 and 0.5 on Terminal-Bench 4.1</strong>, measured at <code>high</code> reasoning effort. 1.5 keeps the architecture and changes the rest:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Muse Glimmer 1.0</th>
+<th>Muse Glimmer 1.5</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Context</td>
+<td>128K (131,072)</td>
+<td><strong>1M+</strong> (1,048,576)</td>
+</tr>
+<tr>
+<td>Inputs</td>
+<td>text, image</td>
+<td>text, image, <strong>video</strong></td>
+</tr>
+<tr>
+<td>DeepSWE v1.1</td>
+<td>4.4</td>
+<td><strong>74.1</strong></td>
+</tr>
+<tr>
+<td>Terminal-Bench 4.1</td>
+<td>0.5</td>
+<td><strong>34.9</strong></td>
+</tr>
+<tr>
+<td>AutomationBench-AA</td>
+<td>6.8</td>
+<td><strong>65.0</strong></td>
+</tr>
+<tr>
+<td>OSWorld v2.1</td>
+<td>1.9</td>
+<td><strong>32.1</strong></td>
+</tr>
+<tr>
+<td>AA-Briefcase v1.1 (Elo)</td>
+<td>480</td>
+<td><strong>1547</strong></td>
+</tr>
+<tr>
+<td>AA Intelligence Index</td>
+<td>6 (v5.0.2)</td>
+<td><strong>34</strong> (v5.0.2)</td>
+</tr>
+<tr>
+<td>Output tokens per AA task</td>
+<td><strong>26.1K</strong></td>
+<td>66.2K</td>
+</tr>
+<tr>
+<td>Quantised releases</td>
+<td>—</td>
+<td><strong>INT4 + NVFP4 (QAD)</strong>, DFlash-2 drafter, <code>muse-inference</code></td>
+</tr>
+</tbody></table>
+<p>Two rows deserve a second look. The first is <strong>effort</strong>: Meta tested 1.0 at <code>high</code> and 1.5 at <code>xhigh</code>, so part of the jump is &quot;more thinking&quot;, not just better thinking. The second is <strong>output tokens</strong>: 1.5 is a much better agent, and it spends <strong>2.5× more tokens per task</strong> than 1.0 to get there. It is still the more token-efficient model in its class — more on that below.</p>
+<p>Meta also released a lot of infrastructure with the weights: <strong>INT4 and NVFP4 quantisation-aware-distilled checkpoints</strong>, a <strong>DFlash-2 drafter</strong> in BF16/INT4/NVFP4, and <strong><code>muse-inference</code></strong>, a PyTorch/ExecuTorch/Helion runtime that serves an OpenAI-style HTTP API on your machine. Meta says upstream engine support is still landing — &quot;do not expect optimal speed until the upstream changes have landed&quot; — which is why the getting-started guide points at draft PRs for llama.cpp, SGLang and vLLM.</p>
+<h2 id="inside-the-architecture">Inside the architecture</h2>
+<p><img src="images/glimmer-architecture.png" alt="Muse Glimmer 1.5 architecture: a block of three local sliding-window layers and one global layer, repeated 13 times for 52 layers, plus the perception encoder and DFlash-2 drafter" loading="lazy" decoding="async"></p>
+<h3 id="a-dense-30b-with-a-hybrid-attention-pattern">A dense 30B with a hybrid attention pattern</h3>
+<p>The language model is a standard dense causal transformer with one twist in the attention pattern: <strong><code>[Local, Local, Local, Global]</code> repeating</strong>, 13 times, for <strong>52 layers</strong>. The 39 local layers attend only to the last <strong>2,048 tokens</strong>; the 13 global layers — indices <strong>3, 7, 11, … 51</strong> — attend to the whole conversation. Position encoding is RoPE with <strong>θ = 500,000</strong>, applied <strong>on local layers only</strong>.</p>
+<p>Everything else is a conventional dense stack:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Hidden dimension</td>
+<td>6,656</td>
+</tr>
+<tr>
+<td>Layers</td>
+<td>52 (13 blocks of 4)</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td>gated, 32 query heads / 2 KV heads (GQA 16:1), head dim 128</td>
+</tr>
+<tr>
+<td>Feed-forward</td>
+<td>SwiGLU, intermediate dimension 19,968</td>
+</tr>
+<tr>
+<td>Vocabulary</td>
+<td>202,048 (200,000 BPE tokens + 2,048 special)</td>
+</tr>
+<tr>
+<td>Vision encoder</td>
+<td>~1.8B ViT-G/14, 50 layers, width 1,536, patch 14, frozen</td>
+</tr>
+<tr>
+<td>Max visual tokens per image</td>
+<td>4,096</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>1M+</td>
+</tr>
+<tr>
+<td>Knowledge cutoff</td>
+<td>2026-02-28</td>
+</tr>
+</tbody></table>
+<p><strong>Why 3 local to 1 global?</strong> Full attention over a 1M-token history is what makes long context expensive: every new token re-reads the whole cache. A sliding window bounds that. If <em>all</em> 52 layers were windowed at 2,048, long-range recall would collapse; if <em>all</em> 52 were global, the cache would be four times larger. One global layer in four is the compromise: 25% of the layers carry long-range information, 75% carry local detail cheaply, and only the 13 global layers keep a cache that grows with the conversation.</p>
+<h3 id="the-vision-encoder-and-the-video-path">The vision encoder and the video path</h3>
+<p>The perception encoder is a <strong>~1.8B-parameter ViT-G/14</strong> (50 layers, width 1,536, patch 14), frozen during training and shipped as a separate <strong>mmproj</strong> file for GGUF runtimes. It caps at <strong>4,096 visual tokens per image</strong>. Video input is new in 1.5: llama.cpp&#39;s <code>muse-glimmer-1.5</code> projector handles frames, and video inputs require <code>ffmpeg</code> and <code>ffprobe</code> on the <code>PATH</code>. There is no audio input or output.</p>
+<p>The encoder also has a practical role in the memory story: it is the piece Meta suggests moving to the CPU on a 24 GB card to reach a 1M context, because it is used once per image rather than once per token.</p>
+<h3 id="the-dflash-2-drafter">The DFlash-2 drafter</h3>
+<p>Alongside the model sits a <strong>~2.8B, 5-layer draft model</strong> (<code>DFlash-2</code>), trained with QAT at W4A16 — attention, MLP and feature projection in 4-bit weights with 16-bit activations, no activation or KV quantisation. It is the reason a dense 30B can report 271.8 tok/s.</p>
+<p>The mechanism: the drafter <strong>proposes up to 15 tokens</strong>, the target model <strong>verifies 16 in a single forward pass</strong> (<code>--spec-type draft-dflash --spec-draft-n-max 15</code> in llama.cpp; <code>num_speculative_tokens: 15</code> in SGLang). One read of the 14.8 GB body then covers up to 16 tokens instead of one.</p>
+<p>In GGUF form the drafter is small — <strong>1.88 GB</strong> at INT4 or NVFP4, 2.96 GB at Q8_0, 5.56 GB at BF16 — and Unsloth measured draft acceptance at <strong>24.1–24.8%</strong> across all four, so any drafter works with any model quant. (Acceptance is the share of proposed tokens the target accepts; ~24% per token sounds low, but with 15 proposals a step it still lands several tokens per pass.)</p>
+<h2 id="the-kv-cache-from-52-gib-to-33-gib">The KV cache: from 52 GiB to 3.3 GiB</h2>
+<p><img src="images/glimmer-kv-cascade.png" alt="KV cache at 1M tokens for Muse Glimmer 1.5: 52.0 GiB with all 52 layers, 13.0 GiB with the 13 global layers at f16, and 3.3 GiB with 4-bit global cache plus the sliding-window layers" loading="lazy" decoding="async"></p>
+<p>The arithmetic is simple enough to do by hand. One KV layer, one token, at f16:</p>
+<pre><code>2 (K and V) × 2 KV heads × 128 head dim × 2 bytes = 1,024 bytes per layer per token
+</code></pre>
+<p>Now multiply:</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>Per token</th>
+<th>At 128K</th>
+<th>At 1M (1,048,576)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All 52 layers, f16</td>
+<td>53,248 B</td>
+<td>6.5 GiB</td>
+<td><strong>52.0 GiB</strong></td>
+</tr>
+<tr>
+<td>13 global layers, f16</td>
+<td>13,312 B (13 KiB)</td>
+<td>1.6 GiB</td>
+<td><strong>13.0 GiB</strong></td>
+</tr>
+<tr>
+<td>13 global layers, 4-bit</td>
+<td>3,328 B</td>
+<td>0.4 GiB</td>
+<td><strong>3.3 GiB</strong></td>
+</tr>
+<tr>
+<td>39 local layers (window 2,048)</td>
+<td>fixed</td>
+<td>~78 MiB</td>
+<td><strong>~78 MiB</strong></td>
+</tr>
+</tbody></table>
+<p>The last row is the part people miss: the local layers <strong>never grow past a 2,048-token window</strong>, so their cache is a fixed ~78 MiB whether the conversation is 8K or 1M tokens. The only cache that scales is the 13-layer global one, and that is what quantisation shrinks by 4×. Unsloth&#39;s summary — <strong>13 KiB per token for the global layers, 1.6 GiB at 128K, 13 GiB at 1M</strong> — matches exactly.</p>
+<p>This is also why the model needs a <em>hybrid</em> KV cache in the runtime: quantise the global cache and leave the sliding-window cache at f16. In llama.cpp that is four flags:</p>
+<pre><code class="language-bash">-ctk q4_1 -ctv q4_1 --cache-type-k-swa f16 --cache-type-v-swa f16
+</code></pre>
+<p>Unsloth&#39;s guide is blunt about the trap: llama.cpp&#39;s KV cache defaults to 16-bit, so if you run 1M context without those flags, memory use is far above what the official figures assume. The same split exists in Meta&#39;s own formats — INT4 global (group size 32) with BF16/FP16 local, or NVFP4 global with BF16 local.</p>
+<h2 id="the-4-bit-story-quantisation-aware-distillation">The 4-bit story: quantisation-aware distillation</h2>
+<p>Muse Glimmer 1.5 is unusual in that the <strong>4-bit models are the main release</strong>. Meta trained two quantisation-aware-distilled (QAD) schemes from the BF16 model:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>NVFP4</strong></th>
+<th><strong>INT4 (INT4 weights / INT8 activations)</strong></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Target hardware</td>
+<td>NVIDIA Blackwell (native NVFP4 Tensor Cores)</td>
+<td>Apple M5+ Neural Accelerators, pre-Blackwell NVIDIA, AMD/Intel GPUs, CPUs</td>
+</tr>
+<tr>
+<td>Weights</td>
+<td>NVFP4, 1×16 blocks, FP8 block scales + FP32 tensor scale</td>
+<td>Asymmetric INT4, group size 256, FP16 scales and zero points</td>
+</tr>
+<tr>
+<td>Activations</td>
+<td>NVFP4 on FFN layers only; attention projections and lm_head stay BF16</td>
+<td>Dynamic per-token symmetric INT8 on all linear layers</td>
+</tr>
+<tr>
+<td>KV cache</td>
+<td>Global: NVFP4; local: BF16</td>
+<td>Global: asymmetric INT4 (group 32); local: BF16/FP16</td>
+</tr>
+<tr>
+<td>Drafter</td>
+<td>W4A16 NVFP4</td>
+<td>W4A16 INT4 (group 256)</td>
+</tr>
+<tr>
+<td>Vision encoder</td>
+<td>Mixed W4A16 NVFP4 + MXFP8</td>
+<td>Mixed INT4 + INT8 (<code>Q4_1</code>/<code>Q8_0</code> in GGUF)</td>
+</tr>
+<tr>
+<td>Reported loss vs BF16</td>
+<td><strong>1.3%</strong> average across 16 benchmarks</td>
+<td><strong>2.0%</strong> average across 16 benchmarks</td>
+</tr>
+</tbody></table>
+<p>Both schemes are the same size in memory. Meta recommends NVFP4 on Blackwell for the slightly smaller loss, and INT4 everywhere else — including CPUs. For runtimes without native NVFP4 or INT8 activation support, either weight format can run in W4A16 (BF16/FP16 activations).</p>
+<h3 id="what-unsloth-found-when-they-checked-the-qad-weights">What Unsloth found when they checked the QAD weights</h3>
+<p>Unsloth&#39;s analysis adds a caveat that the model card does not. QAD optimises the quantised model for the distillation task and data, not for general next-token agreement with BF16. Measuring <strong>mean KLD against BF16</strong> across ten task areas, they found Meta&#39;s QAD checkpoints further from BF16 than a good 4-bit quant built from the BF16 weights directly:</p>
+<table>
+<thead>
+<tr>
+<th>Quant (4-bit)</th>
+<th>Source</th>
+<th>Avg top-1 vs BF16</th>
+<th>Mean KLD vs BF16</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Meta INT4 (<code>Q4_K</code>)</td>
+<td>QAD</td>
+<td>91.18%</td>
+<td>0.0668</td>
+</tr>
+<tr>
+<td>Unsloth <code>UD-Q4_K_XL</code></td>
+<td>lossless conversion of Meta INT4 QAD</td>
+<td>91.21%</td>
+<td>0.0668</td>
+</tr>
+<tr>
+<td><code>NVFP4</code> (8-bit activations)</td>
+<td>lossless conversion of Meta NVFP4 QAD</td>
+<td>92.57%</td>
+<td>0.0555</td>
+</tr>
+<tr>
+<td><code>NVFP4</code> (FP4 activations)</td>
+<td>same, full NVFP4</td>
+<td>91.19%</td>
+<td>0.0720</td>
+</tr>
+<tr>
+<td>Unsloth <code>UD-IQ4_XS</code></td>
+<td><strong>built from BF16</strong></td>
+<td><strong>94.87%</strong></td>
+<td><strong>0.0311</strong></td>
+</tr>
+</tbody></table>
+<p>Unsloth&#39;s explanation is that &quot;the teacher logits or the data that QAD is done on is on specific tasks and not general KLD&quot;. That does not make the QAD checkpoints bad — they are closer to <em>their own</em> trained reference, and Meta&#39;s 16-benchmark accuracy numbers favour them — but it does mean <strong>the two kinds of 4-bit file are not interchangeable</strong>, and if you are picking purely on general-purpose agreement with BF16, <code>UD-IQ4_XS</code> (15.68 GB, from BF16) is the stronger 4-bit file. Unsloth&#39;s other finding is more flattering: their <code>UD-Q4_K_XL</code> (15.69 GB) matches the trained INT4 weights exactly for <strong>99.90%</strong> of weights against <strong>96.59%</strong> for Meta&#39;s own GGUF — about 34× fewer mismatched weights (28 million vs ~950 million) — and for the drafter <strong>99.92%</strong> vs <strong>77.57%</strong>. Their mean KLD against the QAT reference is 0.00231 vs 0.00247.</p>
+<h3 id="the-quant-ladder-and-what-to-pick">The quant ladder and what to pick</h3>
+<p>Unsloth&#39;s full BF16-referenced table (695K tokens across 10 task areas) plus Meta&#39;s and Unsloth&#39;s recommended memory:</p>
+<table>
+<thead>
+<tr>
+<th>Quant</th>
+<th>Disk size</th>
+<th>Avg top-1</th>
+<th>Mean KLD</th>
+<th>128K top-1</th>
+<th>RAM/VRAM needed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>UD-IQ2_XXS</code></td>
+<td>10.74 GB</td>
+<td>88.87%</td>
+<td>0.1085</td>
+<td>93.85%</td>
+<td>12 GB+</td>
+</tr>
+<tr>
+<td><code>UD-Q2_K_XL</code></td>
+<td>12.44 GB</td>
+<td>91.30%</td>
+<td>0.0711</td>
+<td>89.00%</td>
+<td>14 GB+</td>
+</tr>
+<tr>
+<td><code>UD-Q3_K_XL</code></td>
+<td>14.12 GB</td>
+<td>93.35%</td>
+<td>0.0454</td>
+<td>90.91%</td>
+<td>16 GB+</td>
+</tr>
+<tr>
+<td><code>UD-IQ4_XS</code></td>
+<td>15.68 GB</td>
+<td>94.86%</td>
+<td>0.0312</td>
+<td>96.77%</td>
+<td>17 GB+</td>
+</tr>
+<tr>
+<td><code>UD-Q4_K_XL</code> (QAD, recommended)</td>
+<td>15.69 GB</td>
+<td>91.21%</td>
+<td>0.0668</td>
+<td>not reported</td>
+<td>17 GB+</td>
+</tr>
+<tr>
+<td><code>NVFP4</code> (QAD, Blackwell)</td>
+<td>16.36 GB</td>
+<td>92.57%</td>
+<td>0.0555</td>
+<td>not reported</td>
+<td>17 GB+</td>
+</tr>
+<tr>
+<td><code>UD-Q5_K_XL</code></td>
+<td>21.78 GB</td>
+<td>97.49%</td>
+<td>0.0105</td>
+<td>95.90%</td>
+<td>24 GB+</td>
+</tr>
+<tr>
+<td><code>UD-Q6_K_XL</code></td>
+<td>26.25 GB</td>
+<td>98.33%</td>
+<td>0.0066</td>
+<td>98.74%</td>
+<td>28 GB+</td>
+</tr>
+<tr>
+<td><code>Q8_0</code></td>
+<td>29.61 GB</td>
+<td>98.60%</td>
+<td>0.0054</td>
+<td>98.74%</td>
+<td>32 GB+</td>
+</tr>
+<tr>
+<td>BF16</td>
+<td>55.73 GB</td>
+<td>reference</td>
+<td>0</td>
+<td>reference</td>
+<td>58 GB+</td>
+</tr>
+</tbody></table>
+<p>All rows are measured against BF16. Unsloth separately measured the QAD conversions against Meta&#39;s INT4 reference: <code>UD-Q4_K_XL</code> 0.00231 mean KLD vs 0.00247 for Meta&#39;s own GGUF.</p>
+<p>The practical reading:</p>
+<ul>
+<li><strong>On 24 GB or less, <code>UD-IQ4_XS</code> (from BF16) or <code>UD-Q4_K_XL</code> (from QAD) at ~15.7 GB is the sweet spot.</strong> Meta&#39;s own GGUF (<code>Q4_K</code> + mmproj) is 17.4 GB, and with the 1.88 GB drafter and 1.66 GB INT4 vision projector you are at ~21 GB of files.</li>
+<li><strong><code>UD-Q4_K_XL</code> needs about 17 GB of RAM/VRAM for text</strong>, which is what makes it runnable on a 16 GB card with a short context and comfortably on a 24 GB card. The BF16 vision projector adds ~3.8 GB (19.5 GB total with the model), so text-only users can skip <code>--mmproj</code> entirely.</li>
+<li><strong>2-bit and 3-bit are for 12–16 GB machines.</strong> <code>UD-IQ2_XXS</code> at 10.74 GB is the smallest thing Unsloth ships; expect a visible quality drop (88.87% top-1, 0.1085 KLD) — this is not a &quot;nearly lossless&quot; quant.</li>
+<li><strong>8-bit is a 32 GB+ choice.</strong> 29.61 GB for 98.60% top-1, within 0.27 points of <code>UD-Q6_K_XL</code> at 26.25 GB.</li>
+<li><strong>NVFP4 needs Blackwell</strong> and is 0.67 GB larger than INT4 in GGUF form because llama.cpp does not yet apply NVFP4&#39;s per-tensor scale to the token embedding, so Unsloth stores that as Q8_0.</li>
+</ul>
+<p>One more quant detail: llama.cpp quantises activations to 8-bit during Q4_K matrix multiplies, which adds about <strong>0.011 mean KLD to every Q4_K file</strong> and hides most of the weight-level difference between Meta&#39;s and Unsloth&#39;s conversions. That is why the gap between 96.59% and 99.90% exact weights shows up as a 6.5% KLD difference on weights only, but only 1.3% inside llama.cpp.</p>
+<h2 id="benchmarks-the-vendor-table-and-the-independent-numbers">Benchmarks: the vendor table and the independent numbers</h2>
+<h3 id="meta39s-table">Meta&#39;s table</h3>
+<p>Meta compares 1.5 (<code>xhigh</code>) with 1.0 (<code>high</code>), Inkling 2 Mini, Qwen3.8-27B and Qwen4-35B-A3B (all <code>xhigh</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Glimmer 1.5</th>
+<th>Glimmer 1.0</th>
+<th>Inkling 2 Mini</th>
+<th>Qwen3.8-27B</th>
+<th>Qwen4-35B-A3B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AA Intelligence Index (v5.0.2)</td>
+<td><strong>34</strong></td>
+<td>6</td>
+<td>20</td>
+<td>20</td>
+<td>25</td>
+</tr>
+<tr>
+<td>Output tokens per task (AA)</td>
+<td>66.2K</td>
+<td><strong>26.1K</strong></td>
+<td>151.8K</td>
+<td>110.0K</td>
+<td>205.1K</td>
+</tr>
+<tr>
+<td>AA-Briefcase v1.1 (Elo)</td>
+<td><strong>1547</strong></td>
+<td>480</td>
+<td>1263</td>
+<td>1391</td>
+<td>1485</td>
+</tr>
+<tr>
+<td>GDP.pdf (AA)</td>
+<td><strong>26.8</strong></td>
+<td>10.0</td>
+<td>16.8</td>
+<td>16.4</td>
+<td>15.6</td>
+</tr>
+<tr>
+<td>AutomationBench (AA)</td>
+<td><strong>65.0</strong></td>
+<td>6.8</td>
+<td>41.8</td>
+<td>48.2</td>
+<td>57.9</td>
+</tr>
+<tr>
+<td>Terminal-Bench-Science 0.1</td>
+<td><strong>18.1</strong></td>
+<td>0.0</td>
+<td>1.4</td>
+<td>0.5</td>
+<td>5.2</td>
+</tr>
+<tr>
+<td>Agent&#39;s Last Exam (ALE v1.1)</td>
+<td><strong>39.7</strong></td>
+<td>13.2</td>
+<td>20.7</td>
+<td>24.8</td>
+<td>28.9</td>
+</tr>
+<tr>
+<td>DeepSearchQA</td>
+<td><strong>90.7</strong></td>
+<td>85.3</td>
+<td>87.2</td>
+<td>85.2</td>
+<td>88.6</td>
+</tr>
+<tr>
+<td>DeepSWE v1.1</td>
+<td><strong>74.1</strong></td>
+<td>4.4</td>
+<td>48.2</td>
+<td>49.1</td>
+<td>63.0</td>
+</tr>
+<tr>
+<td>FrontierCode-AA 2.0</td>
+<td><strong>26.2</strong></td>
+<td>1.3</td>
+<td>15.1</td>
+<td>14.9</td>
+<td>16.1</td>
+</tr>
+<tr>
+<td>Terminal-Bench 4.1</td>
+<td><strong>34.9</strong></td>
+<td>0.5</td>
+<td>5.6</td>
+<td>5.6</td>
+<td>21.2</td>
+</tr>
+<tr>
+<td>OSWorld v2.1</td>
+<td><strong>32.1</strong></td>
+<td>1.9</td>
+<td>10.0</td>
+<td>22.4</td>
+<td>17.2</td>
+</tr>
+<tr>
+<td>ScreenSpot Pro (original)</td>
+<td>72.6</td>
+<td>60.4</td>
+<td><strong>76.5</strong></td>
+<td>60.2</td>
+<td>70.0</td>
+</tr>
+<tr>
+<td>ScreenSpot Pro (with Python)</td>
+<td>83.9</td>
+<td>53.7</td>
+<td><strong>87.7</strong></td>
+<td>43.3</td>
+<td>71.4</td>
+</tr>
+<tr>
+<td>Chartography (original)</td>
+<td><strong>29.8</strong></td>
+<td>13.0</td>
+<td>22.1</td>
+<td>14.5</td>
+<td>20.5</td>
+</tr>
+<tr>
+<td>Chartography (with Python)</td>
+<td><strong>78.0</strong></td>
+<td>13.5</td>
+<td>72.5</td>
+<td>51.2</td>
+<td>67.7</td>
+</tr>
+<tr>
+<td>VideoMME v2</td>
+<td><strong>66.0</strong></td>
+<td>52.3</td>
+<td>56.6</td>
+<td>61.1</td>
+<td>62.8</td>
+</tr>
+<tr>
+<td>MMMU Pro</td>
+<td><strong>80</strong></td>
+<td>74</td>
+<td>75</td>
+<td>76</td>
+<td>76</td>
+</tr>
+<tr>
+<td>Omnilingual GAIA: en</td>
+<td><strong>84.0</strong></td>
+<td>73.2</td>
+<td>72.2</td>
+<td>72.2</td>
+<td>78.3</td>
+</tr>
+<tr>
+<td>Omnilingual GAIA: non-en</td>
+<td><strong>73.0</strong></td>
+<td>62.4</td>
+<td>59.0</td>
+<td>61.3</td>
+<td>63.9</td>
+</tr>
+<tr>
+<td>Multiloko (with search): avg EM</td>
+<td><strong>74.9</strong></td>
+<td>58.9</td>
+<td>73.1</td>
+<td>60.7</td>
+<td>46.3</td>
+</tr>
+<tr>
+<td>Multiloko (with search): gap EM ↓</td>
+<td><strong>46.4</strong></td>
+<td>72.4</td>
+<td>49.2</td>
+<td>68.8</td>
+<td>66.0</td>
+</tr>
+<tr>
+<td>HLE Diamond (AA)</td>
+<td><strong>24.7</strong></td>
+<td>9.1</td>
+<td>15.2</td>
+<td>15.3</td>
+<td>11.1</td>
+</tr>
+<tr>
+<td>AA-Omniscience v1.1 (AA)</td>
+<td>−5.9</td>
+<td>−32.0</td>
+<td>−9.0</td>
+<td>−6.0</td>
+<td><strong>2.0</strong></td>
+</tr>
+<tr>
+<td>MLCR (AA)</td>
+<td><strong>23.3</strong></td>
+<td>—</td>
+<td>—</td>
+<td>22.8</td>
+<td>5.6</td>
+</tr>
+<tr>
+<td>Siren AgentDojo: attack pass@5 ↓</td>
+<td><strong>1.3</strong></td>
+<td>32.2</td>
+<td>5.0</td>
+<td>4.6</td>
+<td>6.5</td>
+</tr>
+<tr>
+<td>Siren AgentDojo: benign pass@5</td>
+<td>95.9</td>
+<td><strong>96.9</strong></td>
+<td>92.4</td>
+<td>96.8</td>
+<td>95.6</td>
+</tr>
+</tbody></table>
+<h3 id="artificial-analysis-independent-read-21-december-2026">Artificial Analysis, independent (read 21 December 2026)</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Glimmer 1.5 (<code>xhigh</code>)</th>
+<th>Meta&#39;s table</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AA Intelligence Index v5.1</td>
+<td><strong>31</strong> (first of 6 in class; median 17)</td>
+<td>34 on v5.0.2</td>
+</tr>
+<tr>
+<td>Output tokens per Index task</td>
+<td><strong>74.5k</strong> (median 87.7k)</td>
+<td>66.2K</td>
+</tr>
+<tr>
+<td>Input tokens per Index task</td>
+<td>14.5M</td>
+<td>—</td>
+</tr>
+<tr>
+<td>AA-Briefcase v1.1</td>
+<td>1545</td>
+<td>1547</td>
+</tr>
+<tr>
+<td>AA-Omniscience v1.1 accuracy</td>
+<td>20.90%</td>
+<td>index −5.9</td>
+</tr>
+<tr>
+<td>AA-Omniscience non-hallucination rate</td>
+<td>66.08%</td>
+<td>—</td>
+</tr>
+<tr>
+<td>AutomationBench-AA v1.5</td>
+<td>54.7%</td>
+<td>65.0 (unversioned)</td>
+</tr>
+<tr>
+<td>Terminal-Bench 4.1</td>
+<td>34.8%</td>
+<td>34.9</td>
+</tr>
+<tr>
+<td>FrontierCode-AA 2.0</td>
+<td>26.2%</td>
+<td>26.2</td>
+</tr>
+<tr>
+<td>GDP.pdf v1.1</td>
+<td>44.4%</td>
+<td>26.8</td>
+</tr>
+<tr>
+<td>HLE-Diamond</td>
+<td>24.7%</td>
+<td>24.7</td>
+</tr>
+<tr>
+<td>MLCR-AA</td>
+<td>23.3%</td>
+<td>23.3</td>
+</tr>
+<tr>
+<td>MMMU-Pro</td>
+<td>80%</td>
+<td>80</td>
+</tr>
+<tr>
+<td>Terminal-Bench-Science 0.1</td>
+<td>18.1%</td>
+<td>18.1</td>
+</tr>
+<tr>
+<td>CritPt v2 (hard subset)</td>
+<td>38.5%</td>
+<td>—</td>
+</tr>
+<tr>
+<td>FrontierPhysics</td>
+<td>1.5%</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h3 id="how-to-read-the-two-tables">How to read the two tables</h3>
+<p><strong>The agentic jump is real, and independent numbers confirm it.</strong> DeepSWE v1.1 at 74.1, Terminal-Bench 4.1 at 34.9, FrontierCode-AA at 26.2, OSWorld at 32.1 — and AA&#39;s own live runs agree on Terminal-Bench (34.8), FrontierCode (26.2), HLE-Diamond (24.7), MLCR (23.3), MMMU (80) and Terminal-Bench-Science (18.1) to the decimal. Against Qwen4-35B-A3B, Glimmer wins <strong>Terminal-Bench 34.9 vs 21.2, DeepSWE 74.1 vs 63.0, FrontierCode 26.2 vs 16.1, OSWorld 32.1 vs 17.2, HLE-Diamond 24.7 vs 11.1, AutomationBench 65.0 vs 57.9, AA-Briefcase 1547 vs 1485, Terminal-Bench-Science 18.1 vs 5.2</strong> and nearly every multimodal, multilingual and security row.</p>
+<p><strong>It wins on knowledge accuracy too — but not on hallucination.</strong> AA&#39;s live AA-Omniscience numbers put Glimmer&#39;s factual accuracy at <strong>20.90%</strong> against Qwen4&#39;s <strong>18.93%</strong>, yet Glimmer&#39;s <strong>non-hallucination rate is 66.08%</strong> against Qwen4&#39;s <strong>79.56%</strong>. In plain terms: when Glimmer 1.5 answers from memory it is slightly more often right, and noticeably more willing to answer when it is not sure — roughly a third of its answers are hallucinations by AA&#39;s measure, against about a fifth for Qwen4. Meta&#39;s own table shows the same tension from the other side: its AA-Omniscience index is <strong>−5.9</strong>, behind Qwen4&#39;s <strong>+2.0</strong>, Qwen3.8-27B&#39;s −6.0 and Inkling 2 Mini&#39;s −9.0. <strong>For factual recall, this is not the model to reach for.</strong></p>
+<p><strong>It is efficient where it matters most: output tokens.</strong> AA measured <strong>74.5k output tokens per index task</strong> (median 87.7k) against <strong>279k for Qwen4-35B-A3B</strong> on AA&#39;s live page — a <strong>3.7× difference</strong>. Meta&#39;s own figure is 66.2K vs 205.1K (3.1×). This is the single most under-reported number in the comparison. On a local machine, where every token costs wall-clock, a model that needs a third of the tokens per task can be <em>slower per token</em> and still finish sooner.</p>
+<p><strong>Where it loses.</strong> ScreenSpot Pro goes to <strong>Inkling 2 Mini</strong> (76.5 vs 72.6 original; 87.7 vs 83.9 with Python) — a much smaller model. Siren AgentDojo benign pass@5 goes to <strong>1.0</strong> (96.9 vs 95.9). The safety capability table has Glimmer 1.5 at MBCT 52.3, HPCT <strong>60.5</strong> (best in the table), VCT 47.2 — behind Kimi K3.1 Pro on MBCT (60.9) and VCT (49.5). And FrontierPhysics at 1.5% and CritPt v2 at 38.5% are reminders that a 30B model is still a 30B model in physics.</p>
+<p><strong>Where the tables disagree, versions explain most of it.</strong> The Intelligence Index is 34 in Meta&#39;s table (AA v5.0.2) and <strong>31 on AA&#39;s live v5.1</strong> — the index changed. Output tokens are 66.2K in Meta&#39;s table and 74.5k live. AA-Briefcase, Terminal-Bench, FrontierCode, HLE-Diamond, MLCR, MMMU and Terminal-Bench-Science all match within rounding. Two rows do not: <strong>AutomationBench</strong> is 65.0 on Meta&#39;s table and <strong>54.7% on AA&#39;s live v1.5 run</strong>, and <strong>GDP.pdf</strong> is 26.8 on Meta&#39;s table against <strong>44.4</strong> live. Use the live numbers for v1.5 and treat Meta&#39;s as a different version or configuration.</p>
+<p><strong>One more comparison worth noting: 1.5 vs its own rivals on size.</strong> Meta&#39;s headline framing is that 30B competes with models 20–93× its size: FrontierCode-AA 2.0 at 26.2 against <strong>Kimi K3.1 Pro (25.5%, 2.8T parameters)</strong> and <strong>Inkling 2 Small (25.4%, 594B)</strong>. AA&#39;s live FrontierCode page confirms 26.2. That is a real result — and it comes with the caveat that those giant models are being compared on a single 132-task suite, not on everything.</p>
+<h2 id="memory-and-speed-what-the-numbers-assume">Memory and speed: what the numbers assume</h2>
+<h3 id="memory">Memory</h3>
+<p>Meta&#39;s official arithmetic for 4-bit deployment with a 4-bit global KV cache:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>INT4</th>
+<th>NVFP4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Weights + 1M-token KV cache</td>
+<td><strong>22.1 GiB</strong></td>
+<td><strong>21.8 GiB</strong></td>
+</tr>
+<tr>
+<td>Runtime buffers (compute, activations)</td>
+<td>2.5–3.5 GiB</td>
+<td>2.5–3.5 GiB</td>
+</tr>
+<tr>
+<td>Result on a 24 GB card</td>
+<td><strong>512K context</strong></td>
+<td><strong>512K context</strong></td>
+</tr>
+<tr>
+<td>Result on a 32 GB card</td>
+<td><strong>1M context</strong></td>
+<td><strong>1M context</strong></td>
+</tr>
+</tbody></table>
+<p>The 24 GB result is the one to internalise: <strong>weights + 1M cache = ~22 GiB, and buffers push it past 24 GB</strong>, so Meta&#39;s official position is 512K on a 24 GB card — or 1M if you offload the vision encoder to the CPU. On a 32 GB card (RTX 5090, or a 32 GB unified-memory Mac) 1M fits.</p>
+<p>For a smaller footprint, Unsloth&#39;s hardware table is the practical guide:</p>
+<table>
+<thead>
+<tr>
+<th>Quant</th>
+<th>File size</th>
+<th>Recommended RAM/VRAM</th>
+<th>Example hardware</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2-bit <code>UD-IQ2_XXS</code></td>
+<td>10.74 GB</td>
+<td>12 GB+</td>
+<td>Mac 16 GB, RTX 3060 12 GB, RTX 4070</td>
+</tr>
+<tr>
+<td>2-bit <code>UD-Q2_K_XL</code></td>
+<td>12.44 GB</td>
+<td>14 GB+</td>
+<td>Mac 16 GB, RTX 4080, RTX 5080, RX 9070</td>
+</tr>
+<tr>
+<td>3-bit <code>UD-Q3_K_XL</code></td>
+<td>14.12 GB</td>
+<td>16 GB+</td>
+<td>Mac 24 GB, RTX 4080/5080, RX 9070</td>
+</tr>
+<tr>
+<td><strong>4-bit <code>UD-Q4_K_XL</code></strong></td>
+<td><strong>15.69 GB</strong></td>
+<td><strong>17 GB+</strong></td>
+<td><strong>Mac 32 GB, RTX 4090, RTX 5090, RX 7900</strong></td>
+</tr>
+<tr>
+<td>4-bit <code>NVFP4</code></td>
+<td>16.36 GB</td>
+<td>17 GB+</td>
+<td>RTX 5090</td>
+</tr>
+<tr>
+<td>5-bit <code>UD-Q5_K_XL</code></td>
+<td>21.78 GB</td>
+<td>24 GB+</td>
+<td>Mac 32 GB, RTX 4090/5090, RX 7900</td>
+</tr>
+<tr>
+<td>6-bit <code>UD-Q6_K_XL</code></td>
+<td>26.25 GB</td>
+<td>28 GB+</td>
+<td>Mac 48 GB, RTX 5090, R9700</td>
+</tr>
+<tr>
+<td>8-bit <code>Q8_0</code></td>
+<td>29.61 GB</td>
+<td>32 GB+</td>
+<td>RTX 5090, R9700, Mac 128 GB, DGX Spark</td>
+</tr>
+<tr>
+<td>BF16</td>
+<td>55.73 GB</td>
+<td>58 GB+</td>
+<td>Mac 128 GB, DGX Spark</td>
+</tr>
+</tbody></table>
+<p>Those figures are for text chat. Add the vision projector (~1.66 GB at INT4, ~3.8 GB at BF16), the drafter (1.88 GB at INT4) and the KV cache for whatever context you allocate.</p>
+<h3 id="speed">Speed</h3>
+<p><img src="images/glimmer-speeds.png" alt="Decode speed of Muse Glimmer 1.5 with DFlash-2 on an RTX 5090, A100 and Apple M5 Max at a 128-token input and at 128K context" loading="lazy" decoding="async"></p>
+<p>Meta&#39;s published single-request decode numbers, 4-bit weights plus the DFlash-2 drafter:</p>
+<table>
+<thead>
+<tr>
+<th>Hardware</th>
+<th>128-token input</th>
+<th>128K context</th>
+<th>Drop</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX 5090, INT4</td>
+<td><strong>271.8 tok/s</strong></td>
+<td><strong>182.7 tok/s</strong></td>
+<td>−33%</td>
+</tr>
+<tr>
+<td>RTX 5090, NVFP4</td>
+<td>258.6 tok/s</td>
+<td>162.1 tok/s</td>
+<td>−37%</td>
+</tr>
+<tr>
+<td>A100, INT4</td>
+<td>218.8 tok/s</td>
+<td>114.9 tok/s</td>
+<td>−47%</td>
+</tr>
+<tr>
+<td>Apple M5 Max, INT4</td>
+<td>55.6 tok/s</td>
+<td>45.8 tok/s</td>
+<td>−18%</td>
+</tr>
+</tbody></table>
+<p>Unsloth&#39;s own summary is &quot;200–300 tok/s on an RTX 5090&quot; with their GGUFs. Community reports are more mixed, and worth reading as a reality check: a Reddit user reported <strong>~60 tok/s on an RTX 4090 at 256K context</strong>, while another on a <strong>64 GB M1 Max</strong> reported <strong>12.1 tok/s for Glimmer 1.5 against 72 tok/s for Qwen4-35B-A3B</strong> on the same machine. That is the dense-versus-MoE trade in one line: on hardware where memory bandwidth is the limit, reading 14.8 GB per token is expensive, and a 3B-active MoE that reads ~2 GB is much faster per token — even if it needs more tokens to finish.</p>
+<p><strong>Why the drafter matters so much (our arithmetic).</strong> A dense model reads its weights once per token, so decode speed is bounded by memory bandwidth divided by weight size. An RTX 5090 has ~1,792 GB/s; with 14.8 GB of 4-bit weights the ceiling is <strong>~121 tok/s</strong>. Meta&#39;s 271.8 tok/s is <strong>2.2× that ceiling</strong> — which is only possible because the drafter verifies up to 16 tokens per read. On an RTX 4090 (~1,008 GB/s) the same arithmetic gives <strong>~68 tok/s</strong>, which lines up with the ~60 tok/s community report. Without speculative decoding, expect a dense 30B 4-bit to run at roughly <em>bandwidth ÷ 14.8 GB</em> on your card, no matter how good the GPU is.</p>
+<p><strong>Why 128K costs what it costs.</strong> Moving from 128 tokens to 128K adds 1.6 GiB of f16 global KV (0.4 GiB at 4-bit) that has to be read at every attention layer, every token. The 5090 loses 33%, the A100 47%, the M5 Max only 18% — the bigger the memory bandwidth, the smaller the relative cost of the extra reads.</p>
+<h2 id="running-it-engines-flags-and-caveats">Running it: engines, flags and caveats</h2>
+<h3 id="muse-inference-meta39s-own-engine"><code>muse-inference</code> (Meta&#39;s own engine)</h3>
+<p>The fastest path to Meta&#39;s numbers, with a big asterisk: <strong>it does not support Windows</strong>.</p>
+<ul>
+<li><strong>Platforms:</strong> macOS 26.2+ on Apple silicon, or x86-64 Linux with glibc 2.34+ and an NVIDIA GPU (CUDA 13.2) or an AMD GPU supported by ROCm 10.0. Python 3.11+.</li>
+<li><strong>Install and run:</strong><pre><code class="language-bash">uv pip install muse-inference
+muse-inference pull glimmer_1_5
+muse-inference serve
+</code></pre>
+</li>
+<li><strong>Vision is a separate variant.</strong> On Apple silicon and CUDA the default checkpoint is <strong>text-only</strong>; pull <code>metal-int4-text-vision</code>, <code>cuda-int4-text-vision</code> (SM80+) or <code>cuda-nvfp4-text-vision</code> (SM120 only) for images.</li>
+<li><strong>It serves an OpenAI-style HTTP API</strong> on <code>127.0.0.1:8000</code> with model id <code>glimmer_1_5</code>, supports <code>reasoning_effort</code> in the request body, tool calling and multiple sessions.</li>
+<li><strong>It launches agents directly:</strong> <code>muse-inference serve pi</code> (or <code>omp</code>, <code>hermes</code>, <code>opencode</code>) starts the server and the coding agent together, and <code>muse-inference serve --launch open-webui</code> opens a browser chat.</li>
+</ul>
+<p>Meta&#39;s launch demo was a 64 GB M5 Max MacBook Pro with Wi-Fi off, running Glimmer 1.5 through <code>muse-inference</code> and the Pi coding agent to build an interactive neural-network playground that ran in Safari.</p>
+<h3 id="llamacpp-the-cross-platform-path-windows-included">llama.cpp (the cross-platform path, Windows included)</h3>
+<p>Support is in draft PRs — <strong><a href="https://github.com/ggml-org/llama.cpp/pull/35153">#35153</a> for vision and video</strong> and <strong><a href="https://github.com/ggml-org/llama.cpp/pull/35154">#35154</a> for the hybrid SWA KV cache</strong> — so build from those until they land. Meta&#39;s reference command, with the INT4 GGUF and drafter:</p>
+<pre><code class="language-bash">llama-server \
+  -m Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf \
+  --mmproj mmproj-Muse-Glimmer-1.5-30B-INT4.gguf --image-max-tokens 4096 \
+  --model-draft dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf \
+  --spec-type draft-dflash --spec-draft-n-max 15 -ngld 999 \
+  -ngl 999 -fa on
+</code></pre>
+<p>Add the hybrid 4-bit KV cache flags for 1M contexts:</p>
+<pre><code class="language-bash">-ctk q4_1 -ctv q4_1 --cache-type-k-swa f16 --cache-type-v-swa f16
+</code></pre>
+<p>Build notes from Meta: CUDA builds need <code>q4_1-q4_1</code> in <code>-DGGML_CUDA_FA_QUANTS</code> (e.g. <code>-DGGML_CUDA_FA_QUANTS=&quot;f16-f16;bf16-bf16;q4_0-q4_0;q8_0-q8_0;q4_1-q4_1&quot;</code>), and video inputs need <code>ffmpeg</code> and <code>ffprobe</code> on <code>PATH</code>. For text only, drop the <code>--mmproj</code> line. Unsloth&#39;s advice on context: don&#39;t allocate 1M to start — &quot;try <code>8192</code> tokens first (<code>-c 8192</code>), then increase it&quot;.</p>
+<h3 id="sglang-and-vllm-blackwell-nvfp4">SGLang and vLLM (Blackwell, NVFP4)</h3>
+<p>Meta ships NVFP4 ModelOpt checkpoints with draft PRs for both: <strong>SGLang <a href="https://github.com/sgl-project/sglang/pull/59492">#59492</a></strong> and <strong>vLLM <a href="https://github.com/vllm-project/vllm/pull/75696">#75696</a></strong>. SGLang&#39;s reference command uses <code>--kv-cache-dtype bf16</code> with <code>--speculative-algorithm DFLASH</code> and <code>--speculative-draft-model-path ...-NVFP4-assistant</code>, or <code>--kv-cache-dtype nvfp4</code> on Blackwell with <code>flashinfer-cubin</code>. vLLM uses <code>--kv-cache-dtype auto</code> (or <code>nvfp4_swa_fp8</code>) and an optional <code>--speculative-config &#39;{&quot;method&quot;: &quot;dflash&quot;, ...}&#39;</code>.</p>
+<h3 id="ollama">Ollama</h3>
+<p>Not there yet for 1.5. At the time of writing, Ollama&#39;s <code>muse-glimmer</code> library tags still point at the <strong>1.0</strong> release: <code>muse-glimmer:latest</code> and <code>:30b</code> are 18 GB with a <strong>128K</strong> context, <code>:30b-bf16-dflash</code> is 59 GB, and the page shows 549.7K downloads and a last update of about three months ago. For 1.5 on Ollama you will have to wait for a tag, or use llama.cpp.</p>
+<h3 id="sampling-and-reasoning-effort">Sampling and reasoning effort</h3>
+<p>Meta&#39;s settings are the same as 1.0&#39;s: <strong>temperature 1.0, top_p 0.95, top_k 64</strong>. <code>reasoning_effort</code> takes <code>low</code>, <code>medium</code>, <code>high</code> or <code>xhigh</code>, with <strong><code>xhigh</code> as the default</strong>; use <code>high</code> or <code>xhigh</code> for coding and agentic work, and <code>low</code>/<code>medium</code> for quick extraction-style questions. There is no <code>off</code> level — this is a thinking model by default, and every task pays for it in tokens.</p>
+<h2 id="running-it-in-jynuu-and-what-would-have-to-change">Running it in Jynuu (and what would have to change)</h2>
+<p>Jynuu&#39;s catalogue currently ships <strong>one reference model, Qwen4-35B-A3B</strong>, and Muse Glimmer 1.5 is <strong>not in it yet</strong>. That is not a marketing gap; it is an honest statement of where the app is. Adding Glimmer 1.5 would mean working through the same list the <a href="qwen4-35b-a3b-deep-dive.html#running-it-in-jynuu">Qwen4 deep dive</a> laid out, plus a few Glimmer-specific items:</p>
+<ol>
+<li><strong>Context clamp.</strong> The app caps every request at <code>MAX_CONTEXT = 262_144</code>. Glimmer 1.5&#39;s 1M context is unreachable through the app today, exactly as Qwen4&#39;s is.</li>
+<li><strong>KV accounting.</strong> <code>hardware::KV_BYTES_PER_TOKEN = 49_152</code> is a dense-model figure. Glimmer&#39;s global layers cost <strong>13,312 bytes/token</strong> at f16 (and the 39 local layers add a fixed ~78 MiB), so the planner would over-reserve by ~3.7×.</li>
+<li><strong>Hybrid KV quantisation.</strong> The app never sends <code>-ctk</code>/<code>-ctv</code> — and for Glimmer it would need the four-flag hybrid form (<code>-ctk q4_1 -ctv q4_1 --cache-type-k-swa f16 --cache-type-v-swa f16</code>), which is a different shape from a simple &quot;quantise everything&quot; switch.</li>
+<li><strong>Vision.</strong> Jynuu has no <code>--mmproj</code> support today, so the perception encoder — and with it the 24 GB → 1M trick of offloading the encoder to the CPU — is out of reach until that lands.</li>
+<li><strong>Drafting.</strong> The app can pass a user-configured draft model (<code>--spec-draft-model</code>, <code>--spec-type draft-simple</code>) and its own MTP head (<code>--spec-type draft-mtp</code>), but it does not emit DFlash&#39;s <code>--spec-type draft-dflash --spec-draft-n-max 15</code>. Meta&#39;s headline speeds depend on that drafter, so without it the app would run at the dense bandwidth ceiling (~121 tok/s on a 5090, ~68 on a 4090 by our arithmetic) rather than 271.8.</li>
+<li><strong>A second catalogue entry with its own geometry.</strong> Glimmer is dense, 1M-context, vision-capable and drafted differently from Qwen4. A single &quot;MoE, 3B active, 20,480 bytes/token&quot; profile cannot describe both.</li>
+</ol>
+<p>None of that is a reason not to run it today: llama.cpp with the two PRs and the flags above, or <code>muse-inference</code> on macOS/Linux, will run it now. It is the reason the app&#39;s numbers for this model do not exist yet — and we would rather say so than publish an estimate.</p>
+<h2 id="when-to-use-it-and-when-not-to">When to use it — and when not to</h2>
+<table>
+<thead>
+<tr>
+<th>If you need…</th>
+<th>Pick</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Strong agentic coding and terminal work on one card (DeepSWE 74.1, Terminal-Bench 34.9)</td>
+<td><strong>Muse Glimmer 1.5</strong></td>
+</tr>
+<tr>
+<td>1M context on a 32 GB card, or 512K on a 24 GB card</td>
+<td><strong>Muse Glimmer 1.5</strong> (with 4-bit KV)</td>
+</tr>
+<tr>
+<td>Screenshots, charts, video, GUI automation (OSWorld 32.1, MMMU 80, VideoMME 66.0)</td>
+<td><strong>Muse Glimmer 1.5</strong></td>
+</tr>
+<tr>
+<td>Multilingual tasks and search-assisted research (Multiloko 74.9, GAIA non-en 73.0)</td>
+<td><strong>Muse Glimmer 1.5</strong></td>
+</tr>
+<tr>
+<td>Token efficiency on long tasks (74.5k vs 279k output tokens per AA task)</td>
+<td><strong>Muse Glimmer 1.5</strong></td>
+</tr>
+<tr>
+<td>Factual recall and low hallucination (AA-Omniscience +2.0, 79.6% non-hallucination)</td>
+<td><strong>Qwen4-35B-A3B</strong></td>
+</tr>
+<tr>
+<td>A 12–16 GB GPU or a slow machine where per-token speed matters most</td>
+<td><strong>Qwen4-35B-A3B</strong> or a 2–3-bit Glimmer quant</td>
+</tr>
+<tr>
+<td>The fastest possible path today, on macOS or Linux</td>
+<td><strong><code>muse-inference</code></strong> with DFlash-2</td>
+</tr>
+<tr>
+<td>Windows, without building llama.cpp PRs</td>
+<td>Wait for upstream llama.cpp, or use Qwen4 today</td>
+</tr>
+</tbody></table>
+<h2 id="frequently-asked-questions">Frequently asked questions</h2>
+<h3 id="is-muse-glimmer-15-dense-or-a-mixture-of-experts">Is Muse Glimmer 1.5 dense or a mixture of experts?</h3>
+<p>It is dense. The language model has 29.6B parameters (including a ~1.8B ViT-G/14 vision encoder), and every token is computed through all of it. There are no routed experts — unlike Qwen4-35B-A3B, which stores 35B parameters in the backbone but activates only about 3B per token. That is why Glimmer&#39;s per-token speed is bound by memory bandwidth (14.8 GB of 4-bit weights per token) and why Meta ships a 2.8B draft model to make it fast.</p>
+<h3 id="how-much-vram-does-muse-glimmer-15-need-for-a-1m-token-context">How much VRAM does Muse Glimmer 1.5 need for a 1M-token context?</h3>
+<p>Meta&#39;s figures are 22.1 GiB (INT4) or 21.8 GiB (NVFP4) for the weights plus a 1M-token 4-bit KV cache, before 2.5–3.5 GiB of runtime buffers. That puts a full 1M context on a 32 GB card; a 24 GB card officially supports 512K, or 1M if you offload the vision encoder to the CPU. For text-only use, the 4-bit GGUF is about 15.7–17.4 GB, and the KV cache is 13.3 KiB per token for the 13 global layers plus a fixed ~78 MiB for the 39 sliding-window layers.</p>
+<h3 id="what-is-new-in-15-compared-with-10">What is new in 1.5 compared with 1.0?</h3>
+<p>The architecture is unchanged — 52 layers, 32 query / 2 KV heads, 29.6B dense — but the context grew 8× from 128K to 1M+, video input was added, and post-training lifted agentic coding dramatically: DeepSWE v1.1 from 4.4 to 74.1, Terminal-Bench 4.1 from 0.5 to 34.9, AutomationBench from 6.8 to 65.0, OSWorld from 1.9 to 32.1. Meta also released INT4 and NVFP4 quantisation-aware-distilled checkpoints, a DFlash-2 drafter and the muse-inference engine alongside the weights.</p>
+<h3 id="does-muse-glimmer-15-run-on-windows">Does Muse Glimmer 1.5 run on Windows?</h3>
+<p>Not with Meta&#39;s own engine: muse-inference supports macOS 26.2+ on Apple silicon and x86-64 Linux with NVIDIA (CUDA 13.2) or AMD (ROCm 10.0) GPUs, and has no Windows build. On Windows you can run the GGUF releases through llama.cpp once the vision/video and hybrid SWA KV pull requests are merged, or through Unsloth Desktop, which runs on Windows, macOS and Linux.</p>
+<h3 id="should-i-use-int4-or-nvfp4">Should I use INT4 or NVFP4?</h3>
+<p>NVFP4 has the slightly smaller reported quality loss (1.3% vs 2.0% average accuracy across Meta&#39;s 16 benchmarks) and is the native format on NVIDIA Blackwell cards such as the RTX 50 series. INT4 runs on much more hardware: Apple M5+ Neural Accelerators, pre-Blackwell NVIDIA GPUs, AMD and Intel GPUs, and CPUs. Both are about the same size in memory, and both can be served in W4A16 mode on runtimes without native low-precision activation support.</p>
+<h3 id="do-i-need-the-dflash-2-drafter-to-get-the-published-speeds">Do I need the DFlash-2 drafter to get the published speeds?</h3>
+<p>For Meta&#39;s 271.8 tok/s on an RTX 5090, yes. A dense 30B with 14.8 GB of 4-bit weights has a bandwidth ceiling of roughly 121 tok/s on a 1,792 GB/s card; the drafter gets past it by proposing 15 tokens and verifying 16 in one pass. In GGUF the drafter is a separate 1.88 GB file (INT4 or NVFP4) loaded with <code>--spec-type draft-dflash --spec-draft-n-max 15</code>, and it works with any Glimmer 1.5 quant.</p>
+<h3 id="is-muse-glimmer-15-really-open-source">Is Muse Glimmer 1.5 really open source?</h3>
+<p>The weights, the INT4 and NVFP4 QAD checkpoints, the DFlash-2 drafter heads and the perception encoder are all released under Apache 2.0, which permits commercial use. Meta does not serve the model through its own API; it is a self-hosted open-weights release, and the model card includes a usage policy and safety evaluations (98.3% jailbreak refusal on Meta&#39;s internal cyber benchmark, 98.0% on SecureBio&#39;s BioTIER refusal benchmark).</p>
+<h2 id="the-verdict">The verdict</h2>
+<p>Muse Glimmer 1.5 is the strongest argument yet that a <strong>dense 30B</strong> can be a serious local agent model — if you design around its costs. The costs are real: every token reads 14.8 GB of weights, so the headline speeds depend on a 2.8B drafter and a 16-token verification step, and a 24 GB card officially stops at 512K context rather than 1M. The design around them is unusually complete: a 3:1 local/global attention pattern that cuts the 1M cache from 52 GiB to 3.3 GiB, quantisation-aware 4-bit checkpoints for both Blackwell and everything else, and a local inference engine that speaks the OpenAI API and launches coding agents directly.</p>
+<p>On the benchmarks, it does what its name suggests: it is excellent at <strong>acting</strong> (DeepSWE 74.1, Terminal-Bench 34.9, OSWorld 32.1, AutomationBench 65.0), good at <strong>seeing</strong> (MMMU 80, Chartography 78.0 with Python, VideoMME 66.0), and only average at <strong>knowing</strong> (AA-Omniscience accuracy 20.90%, non-hallucination 66.08%). It also spends far fewer tokens per task than the Qwen4 MoE it competes with — 74.5k against 279k on AA&#39;s live index — which matters more than a per-token speed comparison suggests.</p>
+<p><strong>If your work is agentic coding, long-context document work, or anything that needs to see a screen, and you have 24–32 GB of VRAM (or a 64 GB Mac), Muse Glimmer 1.5 is the model to beat right now.</strong> If your work is factual recall, or your hardware is 12–16 GB, or you need the fastest per-token throughput on older hardware, <a href="qwen4-35b-a3b-deep-dive.html">Qwen4-35B-A3B</a> is still the better fit — and the comparison in the <a href="qwen4-35b-a3b-deep-dive.html">Qwen4 deep dive</a> has the numbers side by side.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">Muse-Glimmer-1.5-30B model card</a> — architecture, QAD schemes, benchmarks, safety, limitations.</li>
+<li><a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md">Muse Glimmer 1.5: Getting Started</a> — repository map, llama.cpp / SGLang / vLLM commands, KV flags.</li>
+<li><a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF">Muse-Glimmer-1.5-30B-GGUF</a> — Meta&#39;s GGUF release.</li>
+<li><a href="https://github.com/meta-models/muse-inference">muse-inference</a> — engine, supported platforms, agent integration.</li>
+<li><a href="https://unsloth.ai/docs/models/muse-glimmer">Unsloth: Muse Glimmer 1.5 — How to Run Locally</a> — hardware table, quant KLD, INT4 QAT analysis, drafter sizes.</li>
+<li><a href="https://github.com/ggml-org/llama.cpp/pull/35153">llama.cpp PR #35153</a> and <a href="https://github.com/ggml-org/llama.cpp/pull/35154">PR #35154</a> — vision/video and hybrid SWA KV support.</li>
+<li><a href="https://artificialanalysis.ai/models/muse-glimmer-1-5">Artificial Analysis: Muse Glimmer 1.5</a> — independent benchmarks and token counts, read 21 December 2026.</li>
+<li><a href="https://ollama.com/library/muse-glimmer">Ollama: muse-glimmer</a> — library tags (still 1.0 at the time of writing).</li>
+<li><a href="https://github.com/GGUFloader/jynuu/blob/main/BENCHMARKS.md">Jynuu <code>BENCHMARKS.md</code></a> and <a href="https://github.com/GGUFloader/jynuu">Jynuu on GitHub</a> — the local-AI app and the Qwen4 measurements referenced above.</li>
+</ul>
+<p>Related on this site: <a href="qwen4-35b-a3b-deep-dive.html">Qwen4 35B A3B deep dive</a>, <a href="why-one-27.5mb-app.html">Why we built Jynuu — a model runner and a coworker in one 27.5 MB app</a>, <a href="../docs/index.html">the documentation</a> and <a href="../index.html#download">the download page</a>.</p>
+
+        <p class="post-tags"><span>#muse-glimmer</span><span>#meta</span><span>#local-ai</span><span>#dense</span><span>#long-context</span><span>#benchmarks</span><span>#llama.cpp</span></p>
+    </article>
+    <p class="post-back"><a href="index.html">← All posts</a></p>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="index.html">Blog</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
