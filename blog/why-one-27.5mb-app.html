@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Why we built Jynuu — a model runner and a coworker in one 27.5 MB app — Jynuu blog</title>
+  <meta name="description" content="Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/blog/why-one-27.5mb-app.html" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="../assets/jynuu-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Why we built Jynuu — a model runner and a coworker in one 27.5 MB app — Jynuu blog" />
+  <meta property="og:description" content="Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it." />
+  <meta property="og:url" content="https://jynuu.github.io/blog/why-one-27.5mb-app.html" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Why we built Jynuu — a model runner and a coworker in one 27.5 MB app — Jynuu blog" />
+  <meta name="twitter:description" content="Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../docs/docs.css" />
+  <link rel="stylesheet" href="blog.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://jynuu.github.io/blog/why-one-27.5mb-app.html#post",
+      "headline": "Why we built Jynuu — a model runner and a coworker in one 27.5 MB app",
+      "description": "Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it.",
+      "url": "https://jynuu.github.io/blog/why-one-27.5mb-app.html",
+      "mainEntityOfPage": "https://jynuu.github.io/blog/why-one-27.5mb-app.html",
+      "datePublished": "2026-12-21",
+      "dateModified": "2026-12-21",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Person",
+        "name": "Hussain Nazary"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        }
+      },
+      "image": "https://jynuu.github.io/assets/og.png",
+      "keywords": "local-ai, product, release",
+      "isPartOf": {
+        "@type": "Blog",
+        "@id": "https://jynuu.github.io/blog/index.html#blog",
+        "name": "Jynuu blog",
+        "url": "https://jynuu.github.io/blog/index.html"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://jynuu.github.io/blog/why-one-27.5mb-app.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Jynuu",
+          "item": "https://jynuu.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://jynuu.github.io/blog/index.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Why we built Jynuu — a model runner and a coworker in one 27.5 MB app",
+          "item": "https://jynuu.github.io/blog/why-one-27.5mb-app.html"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="docs-page blog-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a href="../docs/index.html">Docs</a>
+        <a class="active" aria-current="page" href="index.html">Blog</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="post-wrap" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Why we built Jynuu — a model runner and a coworker in one 27.5 MB app</span></nav>
+    <article class="doc post">
+        <h1>Why we built Jynuu — a model runner and a coworker in one 27.5 MB app</h1>
+        <p class="doc-meta">By Hussain Nazary · <time datetime="2026-12-21">21 December 2026</time> · 2 min read</p>
+<p>If you want AI to actually do work on your own machine today, you usually end up installing two things.</p>
+<p>First a <strong>model runner</strong> — Ollama or something like it — to download models and serve them locally. Then a separate <strong>coworker app</strong> to sit on top, read files, run commands and produce documents. Each one ships its own runtime, its own updater and its own disk footprint, and each one is large before you have even pulled a model.</p>
+<p>We kept running into the same wall: the tool that lets you run a model locally and the tool that lets an agent do useful work are built by different people, shipped as different apps, and both take far more space than the job needs.</p>
+<h2 id="what-we-wanted">What we wanted</h2>
+<p>One app that does both jobs and stays small:</p>
+<ul>
+<li><strong>Runs the model</strong> — starts and manages <code>llama-server</code> from stock llama.cpp, one model at a time.</li>
+<li><strong>Does the work</strong> — reads and edits files inside one folder you choose, runs shell commands behind approval, and writes real <code>.docx</code>, <code>.xlsx</code> and <code>.pptx</code> files.</li>
+<li><strong>Stays small</strong> — the Windows installer is <strong>27.5 MB</strong>, runtime included. The Linux <code>.deb</code> and <code>.rpm</code> are 14.5 MB.</li>
+</ul>
+<h2 id="what-is-inside-the-275-mb">What is inside the 27.5 MB</h2>
+<p>Everything is Rust: the axum server, the Leptos interface compiled to WebAssembly, the Tauri desktop shell, the agent and the document writers. There is no Python, no Node, no Electron and no second runtime to install. The CPU <code>llama-server</code> runtime ships inside the installer.</p>
+<p>The only large download is the model itself — Qwen4 35B A3B, about 33 GB — because that is simply what a 35B model weighs. Jynuu downloads it on first launch, or uses a GGUF you already have in the <code>models/</code> folder beside the executable.</p>
+<h2 id="what-it-does-in-a-folder">What it does in a folder</h2>
+<p>You point Jynuu at one folder. Every path is checked against it. Reads and edits run; shell commands and deletions ask first, and you see the diff. Each step and thought streams beside the answer, and a job is only done when a probe of the workspace agrees.</p>
+<h2 id="try-it">Try it</h2>
+<p>Jynuu 0.1.0 is free and open source under the MIT license.</p>
+<ul>
+<li><a href="https://jynuu.github.io/#download">Download for Windows and Linux</a></li>
+<li><a href="https://jynuu.github.io/docs/index.html">Read the documentation</a></li>
+<li><a href="https://github.com/GGUFloader/jynuu">Source code on GitHub</a></li>
+</ul>
+<p>If you build something with it, or find something that does not work, <a href="https://github.com/GGUFloader/jynuu/issues">open an issue</a>.</p>
+
+        <p class="post-tags"><span>#local-ai</span><span>#product</span><span>#release</span></p>
+    </article>
+    <p class="post-back"><a href="index.html">← All posts</a></p>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="index.html">Blog</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

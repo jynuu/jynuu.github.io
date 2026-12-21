@@ -11,6 +11,18 @@
     </image:image>
   </url>
   <url>
+    <loc>https://jynuu.github.io/blog/index.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jynuu.github.io/blog/why-one-27.5mb-app.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://jynuu.github.io/docs/index.html</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>

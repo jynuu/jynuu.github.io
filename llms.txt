@@ -28,6 +28,10 @@ Key facts:
 - [Code of conduct](https://jynuu.github.io/docs/code-of-conduct.html): The Jynuu code of conduct: expectations for everyone who takes part in the project.
 - [Release 0.1.0 CPU](https://jynuu.github.io/docs/release-v0.1.0-cpu.html): Jynuu 0.1.0 CPU release notes: download links, SHA-256 checksums, install steps and what is in the first release.
 
+## Blog
+
+- [Why we built Jynuu — a model runner and a coworker in one 27.5 MB app](https://jynuu.github.io/blog/why-one-27.5mb-app.html): Most local AI setups mean two large installs — a model runner like Ollama and a separate coworker app. Jynuu is both in one 27.5 MB native app, and this is why we built it.
+
 ## Optional
 
 - [Home page](https://jynuu.github.io/): what Jynuu is, downloads and FAQ
