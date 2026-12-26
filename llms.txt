@@ -3,7 +3,8 @@
 > Jynuu is a local-first desktop AI agent that combines a model runner (llama-server, like Ollama) and a coworker agent in one 27.5 MB native Rust app for Windows and Linux. It runs Qwen4 35B A3B on your own machine, works inside one folder you choose, and builds real .docx, .xlsx and .pptx documents.
 
 Key facts:
-- Installer: 27.5 MB Windows x64, bundles the CPU llama-server runtime; 14.5 MB .deb and .rpm; 91.9 MB AppImage
+- Latest release: 0.1.1 (26 December 2026) — Windows x64 CPU installer 27.8 MB, Windows x64 CUDA installer 414.8 MB, Linux x64 14.9 MB .deb / .rpm and 92.2 MB AppImage
+- Installer: 27.8 MB Windows x64 CPU build bundles the CPU llama-server runtime; 414.8 MB CUDA build bundles the CUDA 12 runtime; 14.9 MB .deb and .rpm; 92.2 MB AppImage
 - Model: Qwen4 35B A3B, about 33 GB, downloaded on first launch or loaded from a GGUF
 - No Python, no Electron, no Ollama required
 - Free and open source under the MIT license
@@ -26,6 +27,7 @@ Key facts:
 - [AGENTS.md guide](https://jynuu.github.io/docs/agents.html): The map for an agent working in the Jynuu repository: context budget caps, routing by task and the rules that are tested.
 - [Security](https://jynuu.github.io/docs/security.html): How to report a vulnerability in Jynuu and what the project covers.
 - [Code of conduct](https://jynuu.github.io/docs/code-of-conduct.html): The Jynuu code of conduct: expectations for everyone who takes part in the project.
+- [Release 0.1.1](https://jynuu.github.io/docs/release-v0.1.1.html): Jynuu 0.1.1 release notes: CPU and CUDA Windows downloads, Linux packages, SHA-256 checksums, install steps and what is new since 0.1.0.
 - [Release 0.1.0 CPU](https://jynuu.github.io/docs/release-v0.1.0-cpu.html): Jynuu 0.1.0 CPU release notes: download links, SHA-256 checksums, install steps and what is in the first release.
 
 ## Blog

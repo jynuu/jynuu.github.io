@@ -63,13 +63,13 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "AI assistant",
         "operatingSystem": "Windows 10 or later (x64), Linux (x64)",
-        "softwareVersion": "0.1.0",
+        "softwareVersion": "0.1.1",
         "datePublished": "2026-12-21",
-        "dateModified": "2026-12-21",
-        "fileSize": "27.5MB",
-        "downloadUrl": "https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe",
+        "dateModified": "2026-12-26",
+        "fileSize": "27.8MB",
+        "downloadUrl": "https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CPU-x64-setup.exe",
         "installUrl": "https://jynuu.github.io/#download",
-        "releaseNotes": "https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu",
+        "releaseNotes": "https://github.com/GGUFloader/jynuu/releases/tag/v0.1.1",
         "screenshot": "https://jynuu.github.io/assets/jynuu-working.png",
         "image": "https://jynuu.github.io/assets/og.png",
         "license": "https://github.com/GGUFloader/jynuu/blob/main/LICENSE",
@@ -103,7 +103,7 @@
             "name": "How big is Jynuu?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The Windows installer is 27.5 MB and includes the app, the interface and the CPU llama-server runtime. The Linux .deb and .rpm packages are 14.5 MB and the AppImage is 91.9 MB. The only large download is the model itself: Qwen4 35B A3B, about 33 GB."
+              "text": "The Windows CPU installer is 27.8 MB (the CUDA build is 414.8 MB) and includes the app, the interface and the matching llama-server runtime. The Linux .deb and .rpm packages are 14.9 MB and the AppImage is 92.2 MB. The only large download is the model itself: Qwen4 35B A3B, about 33 GB."
             }
           },
           {
@@ -119,7 +119,7 @@
             "name": "Which operating systems does Jynuu run on?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Jynuu runs on Windows x64 with a 27.5 MB installer and on Linux x64 with .deb, .rpm and AppImage packages."
+              "text": "Jynuu runs on Windows x64 with a 27.8 MB CPU installer or a 414.8 MB CUDA installer, and on Linux x64 with .deb, .rpm and AppImage packages."
             }
           },
           {
@@ -197,7 +197,7 @@
             behind approval, and building real Word, Excel and PowerPoint files.
           </p>
           <div class="actions">
-            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe">Download for Windows</a>
+            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CPU-x64-setup.exe">Download for Windows</a>
             <a class="btn" href="#download">Download for Linux</a>
             <a class="btn" href="https://github.com/GGUFloader/jynuu">View on GitHub</a>
           </div>
@@ -361,7 +361,7 @@
 
     <section class="downloads" id="download">
       <div class="wrap">
-        <h2>Download Jynuu 0.1.0</h2>
+        <h2>Download Jynuu 0.1.1</h2>
         <p class="lead narrow">
           <strong>Every installer bundles the app and its runtime.</strong> The model
           — Qwen4 35B A3B, <strong>about 33 GB</strong> — is not included: the app
@@ -371,44 +371,54 @@
 
         <div class="downloads-grid">
           <article class="download-card featured">
-            <p class="tag">Windows · x64</p>
+            <p class="tag">Windows · x64 · CPU</p>
             <h3>Jynuu CPU</h3>
-            <p class="file">Jynuu-0.1.0-CPU-x64-setup.exe · 27.5 MB</p>
+            <p class="file">Jynuu-0.1.1-CPU-x64-setup.exe · 27.8 MB</p>
             <p>CPU and RAM only. CPU-only mode compiled in, complete CPU <code>llama-server</code> runtime bundled. Installs as “Jynuu CPU”.</p>
-            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-CPU-x64-setup.exe">Download for Windows</a>
-            <p class="size">27.5 MB · Windows x64</p>
+            <a class="btn primary" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CPU-x64-setup.exe">Download for Windows</a>
+            <p class="size">27.8 MB · Windows x64</p>
+          </article>
+
+          <article class="download-card">
+            <p class="tag">Windows · x64 · NVIDIA GPU</p>
+            <h3>Jynuu CUDA</h3>
+            <p class="file">Jynuu-0.1.1-CUDA-x64-setup.exe · 414.8 MB</p>
+            <p>NVIDIA GPU build. Complete CUDA 12 <code>llama-server</code> runtime bundled (<code>ggml-cuda</code>, cuBLAS, cuBLASLt) — no separate CUDA install needed. Installs as “Jynuu CUDA”, side by side with the CPU build.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CUDA-x64-setup.exe">Download CUDA build</a>
+            <p class="size">414.8 MB · Windows x64 · NVIDIA GPU</p>
           </article>
 
           <article class="download-card">
             <p class="tag">Linux · Debian / Ubuntu</p>
             <h3>.deb package</h3>
-            <p class="file">Jynuu_0.1.0_amd64.deb · 14.5 MB</p>
-            <p>Install with <code>sudo apt install ./Jynuu_0.1.0_amd64.deb</code>.</p>
-            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu_0.1.0_amd64.deb">Download .deb</a>
-            <p class="size">14.5 MB · Debian / Ubuntu x64</p>
+            <p class="file">Jynuu_0.1.1_amd64.deb · 14.9 MB</p>
+            <p>Install with <code>sudo apt install ./Jynuu_0.1.1_amd64.deb</code>.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu_0.1.1_amd64.deb">Download .deb</a>
+            <p class="size">14.9 MB · Debian / Ubuntu x64</p>
           </article>
 
           <article class="download-card">
             <p class="tag">Linux · Fedora / RHEL</p>
             <h3>.rpm package</h3>
-            <p class="file">Jynuu-0.1.0-1.x86_64.rpm · 14.5 MB</p>
-            <p>Install with <code>sudo rpm -i Jynuu-0.1.0-1.x86_64.rpm</code>.</p>
-            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu-0.1.0-1.x86_64.rpm">Download .rpm</a>
-            <p class="size">14.5 MB · Fedora / RHEL x64</p>
+            <p class="file">Jynuu-0.1.1-1.x86_64.rpm · 14.9 MB</p>
+            <p>Install with <code>sudo rpm -i Jynuu-0.1.1-1.x86_64.rpm</code>.</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-1.x86_64.rpm">Download .rpm</a>
+            <p class="size">14.9 MB · Fedora / RHEL x64</p>
           </article>
 
           <article class="download-card">
             <p class="tag">Linux · portable</p>
             <h3>AppImage</h3>
-            <p class="file">Jynuu_0.1.0_amd64.AppImage · 91.9 MB</p>
+            <p class="file">Jynuu_0.1.1_amd64.AppImage · 92.2 MB</p>
             <p>Mark it executable with <code>chmod +x</code> and run it — no install step.</p>
-            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.0-cpu/Jynuu_0.1.0_amd64.AppImage">Download AppImage</a>
-            <p class="size">91.9 MB · Linux x64</p>
+            <a class="btn" href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu_0.1.1_amd64.AppImage">Download AppImage</a>
+            <p class="size">92.2 MB · Linux x64</p>
           </article>
         </div>
 
         <p class="download-note">
-          Release notes and checksums: <a href="https://github.com/GGUFloader/jynuu/releases/tag/v0.1.0-cpu">v0.1.0-cpu</a>
+          Release notes: <a href="https://github.com/GGUFloader/jynuu/releases/tag/v0.1.1">v0.1.1</a>
+          · Checksums: <a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/SHA256SUMS.txt">SHA256SUMS.txt</a>
           · <a href="https://github.com/GGUFloader/jynuu/releases">all releases</a>
         </p>
       </div>
@@ -425,13 +435,14 @@
         <div class="steps">
           <article class="step">
             <h3>Windows</h3>
-            <p>Run the setup and launch <strong>Jynuu CPU</strong>. On first launch the window downloads the model, or uses a GGUF in <code>models\</code> beside the executable.</p>
-            <pre><code>Jynuu-0.1.0-CPU-x64-setup.exe</code></pre>
+            <p>Run the setup (CPU or CUDA build) and launch <strong>Jynuu CPU</strong> or <strong>Jynuu CUDA</strong>. On first launch the window downloads the model, or uses a GGUF in <code>models\</code> beside the executable.</p>
+            <pre><code>Jynuu-0.1.1-CPU-x64-setup.exe
+Jynuu-0.1.1-CUDA-x64-setup.exe</code></pre>
           </article>
           <article class="step">
             <h3>Linux</h3>
             <p>Install the .deb or .rpm, or run the AppImage. Put a Linux <code>llama-server</code> on your <code>PATH</code> (or set <code>JYNUU_LLAMA_SERVER</code>), and point <code>JYNUU_MODELS_DIR</code> at an existing model folder to skip the download.</p>
-            <pre><code>sudo apt install ./Jynuu_0.1.0_amd64.deb
+            <pre><code>sudo apt install ./Jynuu_0.1.1_amd64.deb
 JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
           </article>
         </div>
@@ -451,8 +462,8 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
             <table>
               <tbody>
                 <tr><th scope="row">What it is</th><td>Local-first desktop AI agent: model runner + coworker</td></tr>
-                <tr><th scope="row">Installer size</th><td><strong>27.5 MB</strong> Windows x64 · 14.5 MB .deb / .rpm · 91.9 MB AppImage</td></tr>
-                <tr><th scope="row">Bundled runtime</th><td><code>llama-server</code> (llama.cpp, CPU build)</td></tr>
+                <tr><th scope="row">Installer size</th><td><strong>27.8 MB</strong> CPU or <strong>414.8 MB</strong> CUDA Windows x64 · 14.9 MB .deb / .rpm · 92.2 MB AppImage</td></tr>
+                <tr><th scope="row">Bundled runtime</th><td><code>llama-server</code> (llama.cpp, CPU or CUDA build)</td></tr>
                 <tr><th scope="row">Model</th><td>Qwen4 35B A3B, about 33 GB</td></tr>
                 <tr><th scope="row">Platforms</th><td>Windows 10+ x64 · Linux x64</td></tr>
                 <tr><th scope="row">Dependencies</th><td>None — no Python, no Electron, no Ollama</td></tr>
@@ -464,7 +475,7 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
           <div class="faq-list">
           <details class="faq-item" open>
             <summary><h3>How big is Jynuu?</h3></summary>
-            <p>The Windows installer is <strong>27.5 MB</strong> and includes the app, the interface and the CPU <code>llama-server</code> runtime. The Linux .deb and .rpm packages are 14.5 MB and the AppImage is 91.9 MB. The only large download is the model itself: Qwen4 35B A3B, <strong>about 33 GB</strong>.</p>
+            <p>The Windows CPU installer is <strong>27.8 MB</strong> (the CUDA build is 414.8 MB) and includes the app, the interface and the matching <code>llama-server</code> runtime. The Linux .deb and .rpm packages are 14.9 MB and the AppImage is 92.2 MB. The only large download is the model itself: Qwen4 35B A3B, <strong>about 33 GB</strong>.</p>
           </details>
           <details class="faq-item">
             <summary><h3>Does Jynuu replace Ollama and a coworker app?</h3></summary>
@@ -472,7 +483,7 @@ JYNUU_LLAMA_SERVER=~/bin/llama-server jynuu-desktop</code></pre>
           </details>
           <details class="faq-item">
             <summary><h3>Which operating systems does Jynuu run on?</h3></summary>
-            <p>Jynuu runs on <strong>Windows x64</strong> with a 27.5 MB installer and on <strong>Linux x64</strong> with .deb, .rpm and AppImage packages.</p>
+            <p>Jynuu runs on <strong>Windows x64</strong> with a 27.8 MB CPU installer or a 414.8 MB CUDA installer, and on <strong>Linux x64</strong> with .deb, .rpm and AppImage packages.</p>
           </details>
           <details class="faq-item">
             <summary><h3>Does Jynuu need Python or Node?</h3></summary>

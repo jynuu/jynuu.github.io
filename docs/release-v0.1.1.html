@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Release 0.1.1 — Jynuu documentation</title>
+  <meta name="description" content="Jynuu 0.1.1 release notes: CPU and CUDA Windows downloads, Linux packages, SHA-256 checksums, install steps and what is new since 0.1.0." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#021c62" />
+  <link rel="canonical" href="https://jynuu.github.io/docs/release-v0.1.1.html" />
+  <link rel="icon" href="../assets/jynuu-icon.png" />
+  <link rel="apple-touch-icon" href="../assets/jynuu-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Jynuu" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Release 0.1.1 — Jynuu documentation" />
+  <meta property="og:description" content="Jynuu 0.1.1 release notes: CPU and CUDA Windows downloads, Linux packages, SHA-256 checksums, install steps and what is new since 0.1.0." />
+  <meta property="og:url" content="https://jynuu.github.io/docs/release-v0.1.1.html" />
+  <meta property="og:image" content="https://jynuu.github.io/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Jynuu — Ollama + a coworker. One 27.5 MB app." />
+  <meta property="article:modified_time" content="2026-12-26" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Release 0.1.1 — Jynuu documentation" />
+  <meta name="twitter:description" content="Jynuu 0.1.1 release notes: CPU and CUDA Windows downloads, Linux packages, SHA-256 checksums, install steps and what is new since 0.1.0." />
+  <meta name="twitter:image" content="https://jynuu.github.io/assets/og.png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://jynuu.github.io/docs/release-v0.1.1.html#article",
+      "headline": "Release 0.1.1 — Jynuu documentation",
+      "name": "Release 0.1.1",
+      "description": "Jynuu 0.1.1 release notes: CPU and CUDA Windows downloads, Linux packages, SHA-256 checksums, install steps and what is new since 0.1.0.",
+      "url": "https://jynuu.github.io/docs/release-v0.1.1.html",
+      "mainEntityOfPage": "https://jynuu.github.io/docs/release-v0.1.1.html",
+      "inLanguage": "en",
+      "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
+      "author": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://jynuu.github.io/assets/jynuu-logo.png"
+        }
+      },
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Jynuu",
+        "url": "https://jynuu.github.io/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://jynuu.github.io/docs/release-v0.1.1.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Jynuu",
+          "item": "https://jynuu.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Docs",
+          "item": "https://jynuu.github.io/docs/index.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Release 0.1.1",
+          "item": "https://jynuu.github.io/docs/release-v0.1.1.html"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="docs-page">
+  <a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="../index.html#top" aria-label="Jynuu home">
+        <img src="../assets/jynuu-mark.png" alt="" width="28" height="28" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="../index.html#why">Why</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#download">Download</a>
+        <a class="active" aria-current="page" href="index.html">Docs</a>
+        <a href="../blog/index.html">Blog</a>
+        <a href="../index.html#start">Get started</a>
+        <a href="https://github.com/GGUFloader/jynuu">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="docs-wrap">
+<aside class="docs-side" aria-label="Documentation">
+      <a class="docs-back" href="../index.html">← Back to Jynuu</a>
+        <p class="docs-group">Start here</p>
+        <ul>
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="overview.html">Overview</a></li>
+          <li><a href="development.html">Development</a></li>
+        </ul>
+        <p class="docs-group">Internals</p>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="agent.html">The agent</a></li>
+          <li><a href="ui.html">The UI</a></li>
+          <li><a href="protocol.html">Protocol</a></li>
+        </ul>
+        <p class="docs-group">Reference</p>
+        <ul>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="benchmarks-long-context.html">Long-context benchmarks</a></li>
+          <li><a href="benchmarks-long-context-config.html">Long-context configuration</a></li>
+          <li><a href="benchmarks-directory.html">Benchmarks directory</a></li>
+          <li><a href="agents.html">AGENTS.md guide</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="code-of-conduct.html">Code of conduct</a></li>
+          <li><a href="release-v0.1.1.html" class="active" aria-current="page">Release 0.1.1</a></li>
+          <li><a href="release-v0.1.0-cpu.html">Release 0.1.0 CPU</a></li>
+        </ul>
+      <p class="docs-group">Links</p>
+      <ul>
+        <li><a href="https://github.com/GGUFloader/jynuu" target="_blank" rel="noopener">GitHub repository</a></li>
+        <li><a href="https://github.com/GGUFloader/jynuu/releases" target="_blank" rel="noopener">Releases</a></li>
+      </ul>
+    </aside>
+    <main class="docs-main" id="main">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Jynuu</a><span aria-hidden="true">/</span><a href="index.html">Docs</a><span aria-hidden="true">/</span><span aria-current="page">Release 0.1.1</span></nav>
+      <article class="doc">
+<h1 id="jynuu-011">Jynuu 0.1.1 — CPU + CUDA</h1>
+        <p class="doc-meta">Jynuu 0.1.1 documentation · Updated 26 December 2026</p>
+<p>Jynuu 0.1.1 is the second release of the local-first desktop agent for <strong>Qwen4 35B A3B</strong>. It ships Windows x64 installers for both CPU and NVIDIA CUDA GPUs, plus Linux x64 packages. It works inside one folder you choose: reading and editing files in a sandboxed workspace, running commands behind approval, building <code>.docx</code>, <code>.xlsx</code> and <code>.pptx</code> documents, and streaming every step beside the answer. Nothing leaves your machine.</p>
+<p>Full release notes: <a href="https://github.com/GGUFloader/jynuu/releases/tag/v0.1.1">github.com/GGUFloader/jynuu/releases/tag/v0.1.1</a>.</p>
+<h2 id="download">Download</h2>
+<h3 id="windows-x64">Windows x64</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CPU-x64-setup.exe"><code>Jynuu-0.1.1-CPU-x64-setup.exe</code></a></td>
+<td>29,145,367 bytes (27.8 MiB)</td>
+<td><code>8e9f08b81aab43e4c1f7b6ea59afbc885345e8cb47a017bb987b70741fd22829</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-CUDA-x64-setup.exe"><code>Jynuu-0.1.1-CUDA-x64-setup.exe</code></a></td>
+<td>434,960,235 bytes (414.8 MiB)</td>
+<td><code>e3b3be560a41888ff0a6de84b6ae04b692a6d1a86b5997ff44f07a5f792387b2</code></td>
+</tr>
+</tbody></table>
+<p>Both checksums are also attached to the release as <a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/SHA256SUMS.txt"><code>SHA256SUMS.txt</code></a>. Verify a download on Windows:</p>
+<pre><code class="language-powershell">certutil -hashfile Jynuu-0.1.1-CPU-x64-setup.exe SHA256
+</code></pre>
+<h3 id="linux-x64">Linux x64</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu_0.1.1_amd64.deb"><code>Jynuu_0.1.1_amd64.deb</code></a></td>
+<td>14,895,896 bytes (14.2 MiB)</td>
+<td><code>c73c0e7665e6064298d0c02fc4dfe1e8761cc80da5678b810b29376a48830025</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu-0.1.1-1.x86_64.rpm"><code>Jynuu-0.1.1-1.x86_64.rpm</code></a></td>
+<td>14,897,576 bytes (14.2 MiB)</td>
+<td><code>3ed246ce18084b775bf35c799da338345d44f76f77561da8121fe90e4cac70d1</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/GGUFloader/jynuu/releases/download/v0.1.1/Jynuu_0.1.1_amd64.AppImage"><code>Jynuu_0.1.1_amd64.AppImage</code></a></td>
+<td>92,183,032 bytes (87.9 MiB)</td>
+<td><code>f1a833a044580ee71775cc9fd8e56c428cbb49599076d52d34e2c66410256a26</code></td>
+</tr>
+</tbody></table>
+<p>Verify a download on Linux:</p>
+<pre><code class="language-bash">sha256sum Jynuu_0.1.1_amd64.deb
+</code></pre>
+<h2 id="what-is-in-this-build">What is in this build</h2>
+<ul>
+<li><strong>Two Windows installers: CPU and CUDA.</strong> The CPU build is compiled with <code>--features cpu-only</code>; the CUDA build targets NVIDIA GPUs. Each bundles its matching complete <code>llama-server</code> runtime under <code>bin-cpu\</code> or <code>bin-cuda\</code>, so no separate runtime install is needed.</li>
+<li><strong>CUDA runtime included.</strong> The CUDA installer bundles the complete CUDA 12 <code>llama-server</code> runtime (<code>ggml-cuda.dll</code>, cuBLAS, cuBLASLt). No separate CUDA install is needed.</li>
+<li><strong>Side-by-side installs.</strong> The two Windows installers use separate app identities (<strong>Jynuu CPU</strong>, <code>com.jynuu.desktop.cpu</code>; <strong>Jynuu CUDA</strong>) and can be installed together.</li>
+<li><strong>Linux x64 packages.</strong> <code>.deb</code>, <code>.rpm</code> and <code>.AppImage</code>, built by the Linux packages workflow for tag <code>v0.1.1</code>.</li>
+<li><strong>UI included.</strong> The Leptos UI is bundled; no browser or dev server is needed.</li>
+<li><strong>Model not bundled.</strong> On first launch the window downloads Qwen4 35B A3B (about 33 GB), or finds a GGUF you place in <code>models\</code> (Windows) or <code>models/</code> (Linux) beside the executable.</li>
+</ul>
+<h2 id="whats-new-since-010">What&rsquo;s new since 0.1.0</h2>
+<ul>
+<li><strong>Bulk file organization (<code>organize_files</code>).</strong> Copy-based cleanup of messy folders with model-grounded filenames and project-aware folders (<code>Projects/&lt;Name&gt;/...</code>, <code>By Year/&lt;YYYY&gt;/...</code>, <code>General/...</code>); originals are never moved or overwritten.</li>
+<li><strong>Interleaved naming and placement.</strong> <code>organized/</code> fills file-by-file while later batches are still being named, with adaptive pacing, cancel-safe resume, undo snapshots every 25 copies and an undo manifest.</li>
+<li><strong>Live step-by-step activity card.</strong> Streaming scan stats, naming batches, rename pairs, copy progress and an indented live JSON preview; <code>step</code> events drive the header while copy lines append to the log.</li>
+<li><strong>Live Files panel updates.</strong> Visible folder refreshes while <code>organize_files</code> runs so new folders and files appear in the tree immediately.</li>
+<li><strong>Editor-style tool timeline.</strong> Informative tool titles, edit diff counts with diff panels, command panels and <code>STEP_n.result</code> bindings in plans.</li>
+<li><strong>Cleaner reading.</strong> Readable code panels for writing/plan drafts and fenced JSON; replies show only the model&rsquo;s answer (the run report is kept for diagnostics, and stored report tails are stripped).</li>
+<li><strong>Office presets and demos.</strong> <code>organize_files</code> is offered in office presets, with a new <code>demo_corpus</code> generator for realistic demo corpora.</li>
+</ul>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Windows 10/11 x64 (CPU build or CUDA build with an NVIDIA GPU), or Linux x64 (the desktop libraries listed in the README)</li>
+<li>About 33 GB of free disk space for the model weights</li>
+<li>The CPU build runs on CPU and RAM only; the model stays memory-mapped and runs without a GPU</li>
+</ul>
+<h2 id="install">Install</h2>
+<p><strong>Windows</strong></p>
+<ol>
+<li>Download <code>Jynuu-0.1.1-CPU-x64-setup.exe</code> or <code>Jynuu-0.1.1-CUDA-x64-setup.exe</code>.</li>
+<li>Run the setup and launch <strong>Jynuu CPU</strong> or <strong>Jynuu CUDA</strong>.</li>
+<li>On first launch, let the window download the model, or put the two GGUF shards in <code>models\</code> beside the executable.</li>
+<li>Pick a workspace folder and start a conversation.</li>
+</ol>
+<p><strong>Linux</strong></p>
+<ol>
+<li>Download the <code>.deb</code>, <code>.rpm</code> or AppImage.</li>
+<li>Install it (<code>sudo apt install ./Jynuu_0.1.1_amd64.deb</code>, <code>sudo dnf install ./Jynuu-0.1.1-1.x86_64.rpm</code>, or <code>chmod +x</code> the AppImage and run it).</li>
+<li>On first launch, let the window download the model and runtime.</li>
+<li>Pick a workspace folder and start a conversation.</li>
+</ol>
+<h2 id="links">Links</h2>
+<ul>
+<li>Release notes: <a href="https://github.com/GGUFloader/jynuu/releases/tag/v0.1.1">https://github.com/GGUFloader/jynuu/releases/tag/v0.1.1</a></li>
+<li>Source: <a href="https://github.com/GGUFloader/jynuu">https://github.com/GGUFloader/jynuu</a></li>
+<li>Issues and feedback: <a href="https://github.com/GGUFloader/jynuu/issues">https://github.com/GGUFloader/jynuu/issues</a></li>
+<li>License: MIT — see <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">LICENSE</a></li>
+</ul>
+
+      </article>
+<nav class="doc-pager" aria-label="Documentation pages"><a class="doc-pager-link prev" href="release-v0.1.0-cpu.html"><span>Previous</span><strong>Release 0.1.0 CPU</strong></a></nav>
+    </main>
+  </div>
+<footer>
+    <div class="wrap foot-in">
+      <a class="brand small" href="../index.html#top">
+        <img src="../assets/jynuu-mark.png" alt="" width="22" height="22" />
+        <span>Jynuu</span>
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/GGUFloader/jynuu">Source code</a>
+        <a href="https://github.com/GGUFloader/jynuu/releases">Releases</a>
+        <a href="index.html">Docs</a>
+        <a href="../blog/index.html">Blog</a>
+        <a href="https://github.com/GGUFloader/jynuu/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/GGUFloader/jynuu/security">Security</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
